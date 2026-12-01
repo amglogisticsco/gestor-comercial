@@ -46,6 +46,20 @@ def inicio():
                            tipos=[t for t in TIPOS_PROVEEDOR if t != "Agente internacional"])
 
 
+@bp.route("/reactivar", methods=["POST"])
+def reactivar():
+    """Reactiva un cliente o proveedor, o todos los inactivos de un grupo."""
+    modelo = Cliente if request.form.get("tipo") == "cliente" else Proveedor
+    ident = request.form.get("id", type=int)
+    consulta = modelo.query.filter(modelo.activo.is_(False))
+    registros = consulta.filter(modelo.id == ident).all() if ident else consulta.all()
+    for r in registros:
+        r.activo = True
+    db.session.commit()
+    flash(f"{len(registros)} {'registro reactivado' if len(registros) == 1 else 'registros reactivados'}.", "ok")
+    return redirect(url_for("directorio.inicio", inactivos=1, ver=request.form.get("ver", "todos")))
+
+
 @bp.route("/proveedores/nuevo", methods=["GET", "POST"])
 @bp.route("/proveedores/<int:ident>/editar", methods=["GET", "POST"])
 def editar(ident=None):
@@ -57,7 +71,7 @@ def editar(ident=None):
             setattr(p, campo, request.form.get(campo, "").strip())
         p.email = p.email.lower()
         p.tipo = request.form.get("tipo") if request.form.get("tipo") in TIPOS_PROVEEDOR else "Otro"
-        p.activo = request.form.get("activo", "1") == "1"
+        p.activo = "1" in request.form.getlist("activo") if "activo" in request.form else True  # casilla + campo oculto
         if not p.nombre:
             flash("El nombre es obligatorio.", "error")
         else:

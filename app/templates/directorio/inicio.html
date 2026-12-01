@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icono, iniciales with context %}
+{% from "_macros.html" import icono, iniciales, csrf with context %}
 {% block titulo %}Directorio{% endblock %}
 {% block contenido %}
 <div class="encabezado">
@@ -29,14 +29,21 @@
 
 {% if pestana in ('todos', 'clientes') %}
 <div class="tarjeta tono-clientes">
-  <div class="tarjeta-cab"><h2>Clientes</h2><a class="small" href="{{ url_for('clientes.lista') }}">Ver lista completa</a></div>
+  <div class="tarjeta-cab"><h2>Clientes</h2>
+    <div style="display:flex;gap:12px;align-items:center">
+    {% set inact_cli = clientes|rejectattr('activo')|list %}
+    {% if inact_cli|length > 1 %}<form class="en-linea" method="post" action="{{ url_for('directorio.reactivar') }}">{{ csrf() }}<input type="hidden" name="tipo" value="cliente"><input type="hidden" name="ver" value="{{ pestana }}">
+      <button class="btn btn-sm" type="submit" data-confirmar="¿Reactivar los {{ inact_cli|length }} clientes inactivos?">Reactivar los {{ inact_cli|length }} inactivos</button></form>{% endif %}
+    <a class="small" href="{{ url_for('clientes.lista') }}">Ver lista completa</a></div></div>
   {% if clientes %}
   <div class="tabla-envoltura"><table class="tabla">
     <thead><tr><th>Cliente</th><th>Contacto</th><th>Correo</th><th>País</th></tr></thead>
     <tbody>{% for c in (clientes if pestana == 'clientes' else clientes[:8]) %}
       <tr><td><div class="fila-persona"><div class="avatar">{{ iniciales(c.razon_social) }}</div><div>
         <a class="principal-celda" href="{{ url_for('clientes.ver', ident=c.id) }}">{{ c.razon_social }}</a>
-        <div class="small muted">{{ c.codigo }}{% if c.nit %} · NIT {{ c.nit }}{% endif %}</div></div></div></td>
+        <div class="small muted">{{ c.codigo }}{% if c.nit %} · NIT {{ c.nit }}{% endif %}</div>
+        {% if not c.activo %}<form class="en-linea" method="post" action="{{ url_for('directorio.reactivar') }}" style="margin-top:4px">{{ csrf() }}<input type="hidden" name="tipo" value="cliente"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="ver" value="{{ pestana }}">
+          <span class="badge b-borrador">Inactivo</span> <button class="btn-link small" type="submit">Reactivar</button></form>{% endif %}</div></div></td>
         <td class="small">{{ c.contacto_nombre or '—' }}{% if c.telefono %}<div class="muted">{{ c.telefono }}</div>{% endif %}</td>
         <td class="small">{{ c.email or '—' }}</td>
         <td class="small">{{ [c.ciudad, c.pais]|select|join(', ') or '—' }}</td></tr>
@@ -55,7 +62,9 @@
     <tbody>{% for p in (lista if pestana == clave else lista[:8]) %}
       <tr><td><div class="fila-persona"><div class="avatar">{{ iniciales(p.nombre) }}</div><div>
         <a class="principal-celda" href="{{ url_for('directorio.ver', ident=p.id) }}">{{ p.nombre }}</a>
-        <div class="small muted">{{ p.codigo }}{% if not p.activo %} · Inactivo{% endif %}</div></div></div></td>
+        <div class="small muted">{{ p.codigo }}</div>
+        {% if not p.activo %}<form class="en-linea" method="post" action="{{ url_for('directorio.reactivar') }}" style="margin-top:4px">{{ csrf() }}<input type="hidden" name="tipo" value="proveedor"><input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="ver" value="{{ pestana }}">
+          <span class="badge b-borrador">Inactivo</span> <button class="btn-link small" type="submit">Reactivar</button></form>{% endif %}</div></div></td>
         <td class="small">{% if clave == 'agentes' %}{{ p.red or '—' }}{% if p.cobertura %}<div class="muted">{{ p.cobertura|truncate(50) }}</div>{% endif %}
           {% else %}<span class="badge {{ 'b-enviada' if p.es_transportista else 'b-borrador' }}">{{ p.tipo }}</span>{% endif %}</td>
         <td class="small">{{ p.contacto_nombre or '—' }}{% if p.telefono %}<div class="muted">{{ p.telefono }}</div>{% endif %}</td>

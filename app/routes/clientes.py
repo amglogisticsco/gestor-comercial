@@ -34,7 +34,7 @@ def _guardar(cliente):
         setattr(cliente, campo, request.form.get(campo, "").strip())
     cliente.email = cliente.email.lower()
     cliente.fecha_nacimiento = a_fecha(request.form.get("fecha_nacimiento"))
-    cliente.activo = request.form.get("activo", "1") == "1"
+    cliente.activo = "1" in request.form.getlist("activo") if "activo" in request.form else True  # casilla + campo oculto
     if not cliente.razon_social:
         flash("El nombre o razón social es obligatorio.", "error")
         return False

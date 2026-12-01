@@ -265,8 +265,34 @@ def editar(ident):
 
 @bp.route("/<int:ident>")
 def ver(ident):
-    return render_template("guias/ver.html", d=obtener(DocumentoTransporte, ident), estados=ESTADOS_DOCUMENTO,
-                           tipos=TIPOS_DOCUMENTO)
+    from ..models import Cliente
+
+    doc = obtener(DocumentoTransporte, ident)
+    agentes = Proveedor.query.filter(Proveedor.activo.is_(True), Proveedor.tipo.notin_(["Aerolínea", "Naviera"])) \
+        .order_by(Proveedor.tipo != "Agente internacional", Proveedor.nombre).all()
+    clientes = Cliente.query.filter_by(activo=True).order_by(Cliente.razon_social).all()
+    return render_template("guias/ver.html", d=doc, estados=ESTADOS_DOCUMENTO, tipos=TIPOS_DOCUMENTO,
+                           agentes=agentes, clientes=clientes)
+
+
+@bp.route("/<int:ident>/correo", methods=["POST"])
+def preparar_correo(ident):
+    """Borrador con el PDF adjunto para el cliente del DO o para un agente / proveedor. No se envía solo."""
+    from ..models import Cliente
+    from ..services import correo as servicio_correo
+
+    doc = obtener(DocumentoTransporte, ident)
+    destino = request.form.get("destino", "")
+    cliente = proveedor = None
+    if destino.startswith("c"):
+        cliente = db.session.get(Cliente, int(destino[1:] or 0))
+    elif destino.startswith("p"):
+        proveedor = db.session.get(Proveedor, int(destino[1:] or 0))
+    if not cliente and not proveedor:
+        flash("Elige a quién va el correo.", "error")
+        return redirect(url_for("guias.ver", ident=doc.id))
+    borrador = servicio_correo.borrador_guia(doc, cliente=cliente, proveedor=proveedor)
+    return redirect(url_for("correos.editar", ident=borrador.id))
 
 
 @bp.route("/<int:ident>/estado", methods=["POST"])

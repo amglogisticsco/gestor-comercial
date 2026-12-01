@@ -198,6 +198,61 @@ def _textos_solicitud(proveedor, cot, idioma):
     return asunto, cuerpo
 
 
+def _textos_guia(doc, contacto, idioma):
+    """Envío de la guía aérea o del BL (PDF adjunto) al cliente o al agente."""
+    empresa = Empresa.actual()
+    do = f" – DO {doc.do.numero}" if doc.do else ""
+    ruta = " – ".join(x for x in (doc.origen_codigo or doc.origen, doc.destino_codigo or doc.destino) if x)
+    if doc.es_aereo:
+        nombre_en, nombre_es = f"air waybill {doc.sigla} {doc.numero}", f"la guía aérea {doc.sigla} {doc.numero}"
+        transporte_en = f"Flight: {doc.vuelo}\n" if doc.vuelo else ""
+        transporte_es = f"Vuelo: {doc.vuelo}\n" if doc.vuelo else ""
+    else:
+        nombre_en, nombre_es = f"bill of lading {doc.sigla} {doc.numero}", f"el BL {doc.sigla} {doc.numero}"
+        transporte_en = f"Vessel / voyage: {doc.vuelo}\n" if doc.vuelo else ""
+        transporte_es = f"Buque / viaje: {doc.vuelo}\n" if doc.vuelo else ""
+    carga = f"{doc.total_piezas or 0} pcs / {doc.total_peso or 0:,.2f} kg"
+    if idioma == "en":
+        asunto = f"{doc.sigla} {doc.numero}{' · ' + ruta if ruta else ''}{do} – {empresa.nombre}"
+        cuerpo = (f"{_saludo(contacto, 'en')}\n\nPlease find attached the {nombre_en}"
+                  f"{' (' + ruta + ')' if ruta else ''}.\n\n"
+                  f"Carrier: {doc.transportista or '-'}\n{transporte_en}Cargo: {carga}\n\n"
+                  "Please let us know if you need any further information.\n\nBest regards,")
+        return asunto, cuerpo
+    asunto = f"{doc.sigla} {doc.numero}{' · ' + ruta if ruta else ''}{do} – {empresa.nombre}"
+    cuerpo = (f"{_saludo(contacto, 'es')}\n\nReciba un cordial saludo. Adjuntamos {nombre_es}"
+              f"{' (' + ruta + ')' if ruta else ''}.\n\n"
+              f"Transportista: {doc.transportista or '-'}\n{transporte_es}Carga: {carga.replace('pcs', 'piezas')}\n\n"
+              "Quedamos atentos a cualquier inquietud.\n\nCordial saludo,")
+    return asunto, cuerpo
+
+
+def borrador_guia(doc, cliente=None, proveedor=None):
+    contacto = cliente or proveedor
+    idioma = idioma_preferido(contacto)
+    asunto, cuerpo = _textos_guia(doc, contacto, idioma)
+    correo = Correo(cliente=cliente, proveedor=proveedor, tipo="guia", idioma=idioma,
+                    para=(contacto.email or "") if contacto else "", cc=(contacto.email_cc or "") if contacto else "",
+                    asunto=asunto, cuerpo=cuerpo, adjunto_tipo="guia", adjunto_id=doc.id)
+    db.session.add(correo)
+    db.session.commit()
+    if doc.es_master and doc.hijas_activas:  # el consolidado va con su manifiesto
+        import uuid
+
+        from ..models import ArchivoCorreo
+
+        contenido = pdf.generar("pdf/manifiesto.html", d=doc)
+        carpeta = Path(current_app.config["UPLOAD_DIR"]) / "adjuntos" / str(correo.id)
+        carpeta.mkdir(parents=True, exist_ok=True)
+        guardado = f"{uuid.uuid4().hex[:10]}_manifiesto.pdf"
+        (carpeta / guardado).write_bytes(contenido)
+        db.session.add(ArchivoCorreo(correo=correo, nombre=f"Manifiesto {doc.numero}.pdf",
+                                     archivo=f"adjuntos/{correo.id}/{guardado}", tipo="application/pdf",
+                                     tamano=len(contenido)))
+        db.session.commit()
+    return correo
+
+
 def textos(correo, idioma):
     """Asunto y mensaje del borrador en el idioma pedido (para cambiar de idioma sin rehacerlo)."""
     from ..models import Cotizacion
@@ -206,6 +261,8 @@ def textos(correo, idioma):
         return _textos_cotizacion(correo.adjunto, idioma)
     if correo.tipo == "anticipo" and correo.adjunto:
         return _textos_anticipo(correo.adjunto, idioma)
+    if correo.tipo == "guia" and correo.adjunto:
+        return _textos_guia(correo.adjunto, correo.cliente or correo.proveedor, idioma)
     if correo.tipo == "cumpleanos" and correo.cliente:
         return _textos_cumpleanos(correo.cliente, idioma)
     if correo.tipo == "proveedor" and correo.proveedor and correo.plantilla == "solicitud":
@@ -291,8 +348,11 @@ def adjunto_pdf(correo):
     doc = correo.adjunto
     if doc is None:
         return None
-    contenido = pdf.pdf_cotizacion(doc) if correo.adjunto_tipo == "cotizacion" else pdf.pdf_anticipo(doc)
-    return f"{doc.numero}.pdf", contenido
+    if correo.adjunto_tipo == "guia":
+        contenido = pdf.pdf_guia(doc)
+    else:
+        contenido = pdf.pdf_cotizacion(doc) if correo.adjunto_tipo == "cotizacion" else pdf.pdf_anticipo(doc)
+    return correo.adjunto_nombre, contenido
 
 
 def _responder_a(empresa, remitente):
@@ -398,5 +458,7 @@ def _actualizar_documento(correo):
     doc = correo.adjunto
     if correo.adjunto_tipo == "cotizacion" and doc and doc.estado == "borrador":
         doc.estado = "enviada"
+    if correo.adjunto_tipo == "guia" and doc and doc.estado == "borrador":
+        doc.estado = "emitido"
     if correo.adjunto_tipo == "anticipo" and doc and doc.estado == "pendiente":
         doc.estado = "enviada"

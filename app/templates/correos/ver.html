@@ -11,7 +11,7 @@
   <dl class="datos" style="margin-bottom:16px">
     <dt>Para</dt><dd>{{ correo.para }}</dd>
     {% if correo.cc %}<dt>CC</dt><dd>{{ correo.cc }}</dd>{% endif %}
-    {% if correo.adjunto %}<dt>Adjunto</dt><dd>{{ correo.adjunto.numero }}.pdf</dd>{% endif %}
+    {% if correo.adjunto %}<dt>Adjunto</dt><dd>{{ correo.adjunto_nombre }}</dd>{% endif %}
     {% if correo.archivos %}<dt>Archivos</dt><dd>{% for a in correo.archivos %}<div><a href="{{ url_for('correos.descargar_archivo', ident=correo.id, archivo_id=a.id) }}">{{ a.nombre }}</a> <span class="small muted">· {{ a.tamano|tamano }}</span></div>{% endfor %}</dd>{% endif %}
   </dl>
   <div class="preview"><div class="preview-hoja">

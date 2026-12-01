@@ -658,6 +658,22 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
         r = c.get(url)
         assert r.status_code == 200 and r.data[:4] == b"%PDF", url
     assert c.get(f"/guias/{mid}/manifiesto.xlsx").data[:2] == b"PK"
+    # Enviar la master al agente: borrador con la guía y el manifiesto adjuntos (no se envía solo)
+    with c.app.app_context():
+        ag = Proveedor(nombre="CARIBBEAN AGENT", tipo="Agente internacional", email="ops@agent.test", idioma="en")
+        db.session.add(ag)
+        db.session.commit()
+        ag_id = ag.id
+    r = post(c, f"/guias/{mid}/correo", {"destino": f"p{ag_id}"}, desde=f"/guias/{mid}")
+    html = r.get_data(as_text=True)
+    assert "Revisar y enviar" in html and "MAWB 045-12345675.pdf" in html and "Manifiesto 045-12345675.pdf" in html
+    assert "Please find attached the air waybill" in html
+    with c.app.app_context():
+        from app.models import Correo
+        from app.services import correo as sc
+        borrador = Correo.query.filter_by(tipo="guia").one()
+        nombre, contenido = sc.adjunto_pdf(borrador)
+        assert contenido[:4] == b"%PDF" and borrador.estado == "borrador"
     for url in ["/guias/", "/guias/?modo=maritimo", "/guias/numeros", f"/guias/{mid}", f"/guias/{hid}/editar",
                 f"/do/{op_id}", "/guias/nueva?tipo=bl", "/guias/nueva?tipo=hbl"]:
         assert c.get(url).status_code == 200, url

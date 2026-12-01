@@ -23,5 +23,14 @@ def pdf_cotizacion(cotizacion):
     return generar("pdf/cotizacion.html", c=cotizacion)
 
 
+def pdf_guia(doc):
+    """Para enviar por correo: guía aérea en una copia (Original 3) sin reverso; BL completo."""
+    if doc.es_aereo:
+        from ..routes.guias import COPIAS_AWB, _condiciones
+
+        return generar("pdf/awb.html", d=doc, copias=COPIAS_AWB[:1], reverso=False, condiciones=_condiciones())
+    return generar("pdf/bl.html", d=doc)
+
+
 def pdf_anticipo(anticipo):
     return generar("pdf/anticipo.html", a=anticipo)

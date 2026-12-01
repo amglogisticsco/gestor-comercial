@@ -16,7 +16,7 @@ EXTENSIONES = {".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".xlsx", ".xls"
                ".pptx", ".txt", ".zip", ".rar", ".7z", ".xml", ".eml", ".msg"}
 LIMITE_TOTAL = 15 * 1024 * 1024  # lo que aceptan la mayoría de servidores de correo
 
-TIPOS = {"cotizacion": "Cotización", "anticipo": "Solicitud de fondos", "cumpleanos": "Cumpleaños", "libre": "Mensaje", "proveedor": "Solicitud a proveedor"}
+TIPOS = {"cotizacion": "Cotización", "anticipo": "Solicitud de fondos", "cumpleanos": "Cumpleaños", "libre": "Mensaje", "proveedor": "Solicitud a proveedor", "guia": "Guía / BL"}
 
 
 @bp.route("/")

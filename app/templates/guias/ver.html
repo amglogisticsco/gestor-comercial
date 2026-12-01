@@ -69,6 +69,20 @@
       {% if d.ruta %}<dt>Ruta</dt><dd>{{ d.ruta }}</dd>{% endif %}
       {% if d.vuelo %}<dt>{{ 'Vuelo' if aereo else 'Buque' }}</dt><dd>{{ d.vuelo }}{% if d.vuelo2 %} / {{ d.vuelo2 }}{% endif %}</dd>{% endif %}
     </dl></div></div>
+    <form class="tarjeta" method="post" action="{{ url_for('guias.preparar_correo', ident=d.id) }}">{{ csrf() }}
+      <div class="tarjeta-cab"><h2>Enviar por correo</h2></div>
+      <div class="tarjeta-cuerpo">
+        <select name="destino" required><option value="">¿A quién?</option>
+          {% if d.do %}<optgroup label="Cliente del DO"><option value="c{{ d.do.cliente.id }}" selected>{{ d.do.cliente.razon_social }}</option></optgroup>{% endif %}
+          {% set agentes_int = agentes|selectattr('es_agente')|list %}
+          {% if agentes_int %}<optgroup label="Agentes internacionales">{% for a in agentes_int %}<option value="p{{ a.id }}">{{ a.nombre }}</option>{% endfor %}</optgroup>{% endif %}
+          <optgroup label="Otros clientes">{% for c in clientes if not d.do or c.id != d.do.cliente.id %}<option value="c{{ c.id }}">{{ c.razon_social }}</option>{% endfor %}</optgroup>
+          <optgroup label="Proveedores">{% for a in agentes if not a.es_agente %}<option value="p{{ a.id }}">{{ a.nombre }}</option>{% endfor %}</optgroup>
+        </select>
+        <button class="btn btn-primario" type="submit" style="width:100%;justify-content:center;margin-top:8px">{{ icono('correo') }} Preparar correo</button>
+        <div class="small muted" style="margin-top:8px">Se adjunta {{ 'la guía (Original 3)' if aereo else 'el BL' }} en PDF{% if d.es_master %} y el manifiesto{% endif %}. Lo revisas antes de enviar.</div>
+      </div>
+    </form>
     <div class="tarjeta"><div class="tarjeta-cab"><h2>Estado</h2></div><div class="tarjeta-cuerpo">
       <form method="post" action="{{ url_for('guias.cambiar_estado', ident=d.id) }}" style="display:flex;gap:8px">{{ csrf() }}
         <select name="estado">{% for k, v in estados.items() %}<option value="{{ k }}" {{ 'selected' if k == d.estado }}>{{ v }}</option>{% endfor %}</select>

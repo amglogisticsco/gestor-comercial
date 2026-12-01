@@ -26,7 +26,7 @@
       <div class="c-12" id="adjuntos"><label>Adjuntos</label>
         <div style="display:flex;flex-direction:column;gap:8px">
           {% if correo.adjunto %}
-          <a class="adjunto" href="{{ url_for('anticipos.ver_pdf' if correo.adjunto_tipo == 'anticipo' else 'cotizaciones.ver_pdf', ident=correo.adjunto_id) }}" target="_blank" style="align-self:flex-start">{{ icono('pdf') }} {{ correo.adjunto.numero }}.pdf <span class="small muted">· generado</span></a>
+          <a class="adjunto" href="{{ url_for({'anticipo': 'anticipos.ver_pdf', 'guia': 'guias.ver_pdf'}.get(correo.adjunto_tipo, 'cotizaciones.ver_pdf'), ident=correo.adjunto_id, copia=0 if correo.adjunto_tipo == 'guia' else None, reverso=0 if correo.adjunto_tipo == 'guia' else None) }}" target="_blank" style="align-self:flex-start">{{ icono('pdf') }} {{ correo.adjunto_nombre }} <span class="small muted">· generado</span></a>
           {% endif %}
           {% for a in correo.archivos %}
           <div class="adjunto" style="align-self:flex-start;gap:10px">
@@ -65,7 +65,7 @@
       </div>
       {% if correo.adjunto or correo.archivos %}
       <div class="small" style="margin-top:10px;color:var(--texto-2)">📎 {{ (1 if correo.adjunto else 0) + correo.archivos|length }} adjunto(s):
-        {% if correo.adjunto %}{{ correo.adjunto.numero }}.pdf{% if correo.archivos %}, {% endif %}{% endif %}{{ correo.archivos|map(attribute='nombre')|join(', ') }}</div>
+        {% if correo.adjunto %}{{ correo.adjunto_nombre }}{% if correo.archivos %}, {% endif %}{% endif %}{{ correo.archivos|map(attribute='nombre')|join(', ') }}</div>
       {% endif %}
     </div>
   </div>

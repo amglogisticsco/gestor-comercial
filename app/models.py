@@ -967,7 +967,16 @@ class Correo(db.Model):
             return db.session.get(Cotizacion, self.adjunto_id)
         if self.adjunto_tipo == "anticipo":
             return db.session.get(Anticipo, self.adjunto_id)
+        if self.adjunto_tipo == "guia":
+            return db.session.get(DocumentoTransporte, self.adjunto_id)
         return None
+
+    @property
+    def adjunto_nombre(self):
+        doc = self.adjunto
+        if doc is None:
+            return ""
+        return f"{doc.sigla} {doc.numero}.pdf" if self.adjunto_tipo == "guia" else f"{doc.numero}.pdf"
 
 
 class ArchivoCorreo(db.Model):

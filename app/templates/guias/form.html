@@ -10,7 +10,7 @@
 {% block contenido %}
 <div class="encabezado"><div>
   <div class="migas"><a href="{{ url_for('guias.lista', modo='aereo' if aereo else 'maritimo') }}">Guías y BL</a>{% if d.id %} / <a href="{{ url_for('guias.ver', ident=d.id) }}">{{ d.numero }}</a>{% endif %}</div>
-  <h1>{{ ('Editar ' ~ d.sigla ~ ' ' ~ d.numero) if d.id else 'Nueva ' ~ tipos[d.tipo][:1]|lower ~ tipos[d.tipo][1:] }}</h1>
+  <h1>{% if d.id %}Editar {{ d.sigla }} {{ d.numero }}{% elif d.es_aereo %}Nueva {{ tipos[d.tipo][:1]|lower }}{{ tipos[d.tipo][1:] }}{% else %}Nuevo {{ tipos[d.tipo] }}{% endif %}</h1>
   {% if d.es_master %}<p>Consolidado: después de guardarla, agrégale las {{ 'guías hijas (HAWB)' if aereo else 'BL hijos (HBL)' }}.</p>{% endif %}
 </div></div>
 
@@ -20,9 +20,9 @@
     <div class="seccion-form"><h3>Documento</h3><div class="form-grid">
       {% if d.es_hija %}
       <div class="c-4"><label>{{ 'Guía master (MAWB)' if aereo else 'BL master (MBL)' }}</label>
-        <select name="master_id" required><option value="">Selecciona…</option>
+        <select name="master_id"><option value="">Sin master por ahora</option>
           {% for m in masters %}<option value="{{ m.id }}" {{ 'selected' if m.id == d.master_id }} data-master='{{ {"transportista_id": m.transportista_id or "", "transportista": m.transportista, "origen": m.origen, "origen_codigo": m.origen_codigo, "destino": m.destino, "destino_codigo": m.destino_codigo, "ruta": m.ruta, "primer_transportista": m.primer_transportista, "vuelo": m.vuelo, "vuelo2": m.vuelo2, "lugar_recibo": m.lugar_recibo, "lugar_entrega": m.lugar_entrega}|tojson|forceescape }}'>{{ m.numero }} · {{ m.transportista }}{% if m.vuelo %} · {{ m.vuelo }}{% endif %}</option>{% endfor %}
-        </select>{% if not masters %}<div class="ayuda">Primero crea la <a href="{{ url_for('guias.nueva', tipo='mawb' if aereo else 'mbl') }}">{{ 'MAWB' if aereo else 'MBL' }}</a>.</div>{% endif %}</div>
+        </select><div class="ayuda">Opcional. Si aún no la tienes, la asignas después con «Editar»{% if not masters %} (<a href="{{ url_for('guias.nueva', tipo='mawb' if aereo else 'mbl') }}">crear {{ 'MAWB' if aereo else 'MBL' }}</a>){% endif %}.</div></div>
       {% endif %}
       <div class="c-4"><label>{{ 'Aerolínea' if aereo else 'Naviera' }}</label>
         <select name="transportista_id" id="transportista"><option value="">{{ '— escribir abajo —' }}</option>
@@ -117,6 +117,7 @@
       <div class="c-12"><label>Notas internas</label><textarea name="notas" rows="2">{{ d.notas or '' }}</textarea></div>
     </div></div>
     <div class="pie-form"><a class="btn" href="{{ url_for('guias.ver', ident=d.id) if d.id else url_for('guias.lista', modo='aereo' if aereo else 'maritimo') }}">Cancelar</a>
+      <button class="btn" type="submit" formaction="{{ url_for('guias.vista_previa', tipo=d.tipo, ident=d.id) }}" formtarget="_blank" formnovalidate>{{ icono('pdf') }} Vista previa PDF</button>
       <button class="btn btn-primario" type="submit">Guardar</button></div>
   </div>
 </form>

@@ -157,7 +157,8 @@ def _numero_guia(doc):
     return None
 
 
-def _guardar(doc):
+def _llenar(doc):
+    """Pasa los datos del formulario al documento (sin validar)."""
     for campo in CAMPOS_TEXTO:
         if campo in request.form:
             setattr(doc, campo, request.form.get(campo, "").strip())
@@ -179,12 +180,17 @@ def _guardar(doc):
             doc.primer_transportista = prov.codigo_iata
     op = db.session.get(Operacion, request.form.get("do_id", type=int) or 0)
     doc.do_id = op.id if op else None
+    return op
+
+
+def _guardar(doc):
+    op = _llenar(doc)
     if doc.tipo in DOC_HIJOS:
+        # La master es opcional: muchas veces su número llega después y se asigna con «Editar»
         master = db.session.get(DocumentoTransporte, request.form.get("master_id", type=int) or 0)
-        if not master or master.tipo != DOC_HIJOS[doc.tipo]:
-            flash(f"Elige la {TIPOS_DOCUMENTO[DOC_HIJOS[doc.tipo]].lower()} a la que pertenece.", "error")
-            return False
-        doc.master_id = master.id
+        if master and master.tipo != DOC_HIJOS[doc.tipo]:
+            master = None
+        doc.master_id = master.id if master else None
         if not doc.numero:
             doc.numero = numero_hija(doc.tipo, op)
     error = _numero_guia(doc)
@@ -361,6 +367,47 @@ def ver_pdf(ident):
         contenido = pdf.generar("pdf/bl.html", d=doc)
     nombre = f"{doc.sigla} {doc.numero}.pdf"
     return Response(contenido, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="{nombre}"'})
+
+
+@bp.route("/vista-previa", methods=["POST"])
+def vista_previa():
+    """PDF con los datos del formulario, sin guardar nada."""
+    from types import SimpleNamespace
+
+    tipo = request.args.get("tipo", "awb")
+    if tipo not in TIPOS_DOCUMENTO:
+        abort(404)
+    ident = request.args.get("ident", type=int)
+    with db.session.no_autoflush:
+        doc = db.session.get(DocumentoTransporte, ident) if ident else DocumentoTransporte(tipo=tipo)
+        _llenar(doc)
+        datos = {c.name: getattr(doc, c.name) for c in DocumentoTransporte.__table__.columns}
+        op = db.session.get(Operacion, doc.do_id) if doc.do_id else None
+        master = db.session.get(DocumentoTransporte, request.form.get("master_id", type=int) or 0)
+        hijas = list(doc.hijas) if ident else []
+    db.session.rollback()  # nada queda guardado
+    # Copia de solo lectura con las mismas propiedades que usa la plantilla
+    vista = DocumentoTransporte(**{k: v for k, v in datos.items() if k != "id"})
+    db.session.expunge(vista) if vista in db.session else None
+    previa = SimpleNamespace(**{k: getattr(vista, k) for k in datos}, master=master, do=op, hijas=hijas)
+    for prop in ("es_aereo", "es_master", "es_hija", "nombre_tipo", "sigla", "total_flete", "total_prepagado",
+                 "total_cobro", "numero_awb"):
+        setattr(previa, prop, getattr(vista, prop))
+    activas = [h for h in hijas if h.estado != "anulado"]
+    previa.hijas_activas = activas
+    if previa.es_master:
+        previa.total_piezas = sum(h.piezas or 0 for h in activas)
+        previa.total_peso = round(sum(h.peso_bruto or 0 for h in activas), 2)
+        previa.total_volumen = round(sum(h.volumen_m3 or 0 for h in activas), 3)
+    else:
+        previa.total_piezas, previa.total_peso, previa.total_volumen = vista.piezas or 0, vista.peso_bruto or 0, vista.volumen_m3 or 0
+    previa.numero = previa.numero or "(sin número)"
+    if previa.es_aereo:
+        contenido = pdf.generar("pdf/awb.html", d=previa, copias=COPIAS_AWB[:1], reverso=False, condiciones=_condiciones())
+    else:
+        contenido = pdf.generar("pdf/bl.html", d=previa)
+    return Response(contenido, mimetype="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="Vista previa.pdf"'})
 
 
 @bp.route("/<int:ident>/manifiesto.pdf")

@@ -680,6 +680,20 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
     # Número de otra aerolínea: se avisa
     r = post(c, "/guias/nueva?tipo=awb", {"transportista_id": str(av_id), "numero": "230-12345675"}, desde="/guias/nueva?tipo=awb")
     assert "sus guías empiezan por 045" in r.get_data(as_text=True)
+    # Vista previa sin guardar (HBL sin master) y BL hijo sin master se puede guardar
+    with c.app.app_context():
+        antes = DocumentoTransporte.query.count()
+    for tipo in ("hbl", "hawb", "mawb"):
+        r = post(c, f"/guias/vista-previa?tipo={tipo}", {"numero": "X-1", "embarcador": "LIURISA", "piezas": "3"},
+                 desde=f"/guias/nueva?tipo={tipo}")
+        assert r.data[:4] == b"%PDF", tipo
+    r = post(c, f"/guias/vista-previa?tipo=mawb&ident={mid}", {"numero": "045-12345675", "vuelo": "CAMBIO"}, desde=f"/guias/{mid}/editar")
+    assert r.data[:4] == b"%PDF"
+    with c.app.app_context():
+        assert DocumentoTransporte.query.count() == antes
+        assert db.session.get(DocumentoTransporte, mid).vuelo != "CAMBIO"  # la vista previa no guarda
+    r = post(c, "/guias/nueva?tipo=hbl", {"master_id": "", "do_id": str(op_id), "numero": ""}, desde="/guias/nueva?tipo=hbl")
+    assert "BL hijo (HBL) AMGM-0001 creado" in r.get_data(as_text=True)  # la prueba usa el consecutivo
     # BL directo sin número: error claro
     r = post(c, "/guias/nueva?tipo=bl", {"numero": ""}, desde="/guias/nueva?tipo=bl")
     assert "número del BL" in r.get_data(as_text=True)

@@ -32,6 +32,8 @@ def crudo(valor):
 def tamano(bytes_):
     """1234567 → '1,2 MB'"""
     bytes_ = bytes_ or 0
+    if bytes_ >= 1024 ** 3:
+        return f"{bytes_ / 1024 ** 3:.1f} GB".replace(".", ",").replace(",0 GB", " GB")
     if bytes_ >= 1024 * 1024:
         return f"{bytes_ / 1048576:.1f} MB".replace(".", ",")
     return f"{max(1, round(bytes_ / 1024))} KB"

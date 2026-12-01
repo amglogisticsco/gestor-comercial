@@ -71,6 +71,32 @@
         {% endfor %}</tbody></table></div>
       {% else %}<div class="vacio">Sin solicitudes de fondos para este DO.</div>{% endif %}
     </div>
+
+    <div class="tarjeta" id="documentos">
+      <div class="tarjeta-cab"><h2>Documentos</h2>
+        <a class="btn btn-sm" href="{{ url_for('operaciones.descargar_carpeta', ident=do.id) }}">{{ icono('descargar') }} Descargar carpeta (ZIP)</a></div>
+      {% if do.archivado_en %}<div class="alerta alerta-info" style="margin:12px 18px 0">Archivado en el PC el {{ do.archivado_en|fecha_hora }}: los documentos ya no están en el servidor, búscalos en la carpeta descargada.</div>{% endif %}
+      {% if do.archivos %}
+      <ul class="lista-simple">{% for cat, items in do.archivos|groupby('categoria') %}
+        <li style="background:#FAFBFC;padding:7px 18px"><strong class="small">{{ cat }}</strong><span class="small muted">{{ items|length }}</span></li>
+        {% for a in items %}
+        <li><div style="min-width:0">{% if a.en_servidor %}<a class="principal-celda" href="{{ url_for('operaciones.ver_documento', ident=do.id, doc_id=a.id) }}" target="_blank">{{ a.nombre }}</a>{% else %}<span class="muted">{{ a.nombre }}</span> <span class="badge b-borrador">En el PC</span>{% endif %}
+          <div class="small muted">{{ a.tamano|tamano }} · {{ a.creado|fecha_hora }}{% if a.usuario %} · {{ a.usuario }}{% endif %}</div></div>
+          {% if a.en_servidor %}<form class="en-linea" method="post" action="{{ url_for('operaciones.quitar_documento', ident=do.id, doc_id=a.id) }}">{{ csrf() }}
+            <button class="btn-link small" type="submit" data-confirmar="¿Eliminar «{{ a.nombre }}» de la carpeta?" style="color:var(--error)">Quitar</button></form>{% endif %}</li>
+        {% endfor %}
+      {% endfor %}</ul>
+      {% else %}<div class="vacio">Sin documentos. Sube la factura, la lista de empaque, el BL, fotos…</div>{% endif %}
+      {% if not do.archivado_en %}
+      <form method="post" action="{{ url_for('operaciones.subir_documentos', ident=do.id) }}" enctype="multipart/form-data" id="form-docs"
+            style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 18px;border-top:1px solid var(--borde)">{{ csrf() }}
+        <select name="categoria" style="width:auto">{% for c in categorias %}<option>{{ c }}</option>{% endfor %}</select>
+        <label class="btn btn-primario" style="margin:0;cursor:pointer;color:#fff">{{ icono('mas') }} Subir documentos
+          <input type="file" name="documentos" multiple hidden onchange="this.form.submit()"></label>
+        <span class="small muted">Puedes elegir varios a la vez · hasta 40 MB por envío</span>
+      </form>
+      {% endif %}
+    </div>
   </div>
 
   <div>
@@ -79,6 +105,13 @@
         <select name="estado">{% for k, v in estados.items() %}<option value="{{ k }}" {{ 'selected' if k == do.estado }}>{{ v }}</option>{% endfor %}</select>
         <button class="btn" type="submit">Actualizar</button></form>
     </div></div>
+    {% if do.estado in ('cerrado', 'anulado') and not do.archivado_en and do.archivos %}
+    <div class="tarjeta"><div class="tarjeta-cab"><h2>Archivar en el PC</h2></div><div class="tarjeta-cuerpo">
+      <p class="small" style="margin:0 0 10px">Para liberar espacio: 1) <a href="{{ url_for('operaciones.descargar_carpeta', ident=do.id) }}">descarga la carpeta</a> y guárdala en tu PC, disco o Drive; 2) archiva. Se borran los documentos del servidor ({{ do.archivos|sum(attribute='tamano')|tamano }}) y queda la lista.</p>
+      <form method="post" action="{{ url_for('operaciones.archivar', ident=do.id) }}">{{ csrf() }}
+        <button class="btn" type="submit" style="width:100%;justify-content:center" data-confirmar="¿Ya descargaste y guardaste la carpeta de {{ do.numero }}? Los documentos se borrarán del servidor.">Archivar y liberar espacio</button></form>
+    </div></div>
+    {% endif %}
     {% if current_user.es_admin %}
     <div class="acciones" style="margin-top:14px;justify-content:flex-end">
       <form class="en-linea" method="post" action="{{ url_for('operaciones.eliminar', ident=do.id) }}">{{ csrf() }}<input type="hidden" name="confirmar" value="">

@@ -698,9 +698,12 @@ class Operacion(db.Model):
     estado = db.Column(db.String(20), default="abierto")
     fecha_cierre = db.Column(db.Date, nullable=True)
     notas = db.Column(db.Text, default="")
+    archivado_en = db.Column(db.DateTime, nullable=True)  # documentos descargados al PC y borrados del servidor
     creado = db.Column(db.DateTime, default=datetime.now)
 
     cliente = db.relationship("Cliente", back_populates="operaciones")
+    archivos = db.relationship("ArchivoDO", back_populates="do", cascade="all, delete-orphan",
+                               order_by="ArchivoDO.categoria, ArchivoDO.id")
     cotizacion = db.relationship("Cotizacion", back_populates="operaciones")
     anticipos = db.relationship("Anticipo", back_populates="do", order_by="desc(Anticipo.id)")
     documentos = db.relationship("DocumentoTransporte", back_populates="do", order_by="DocumentoTransporte.id")
@@ -1000,6 +1003,50 @@ class ArchivoCorreo(db.Model):
     @property
     def ruta(self):
         return Path(current_app.config["UPLOAD_DIR"]) / self.archivo
+
+
+CATEGORIAS_DOCUMENTO = ["Factura comercial", "Lista de empaque", "BL / Guía", "DEX / Declaración", "Certificados",
+                        "Fotos", "Pagos y soportes", "Otros"]
+
+
+class ArchivoDO(db.Model):
+    """Documento de la carpeta digital del DO."""
+    id = db.Column(db.Integer, primary_key=True)
+    do_id = db.Column(db.Integer, db.ForeignKey("operacion.id"), nullable=False)
+    categoria = db.Column(db.String(40), default="Otros")
+    nombre = db.Column(db.String(200), nullable=False)
+    archivo = db.Column(db.String(260), default="")  # vacío si ya se archivó en el PC
+    tipo = db.Column(db.String(120), default="application/octet-stream")
+    tamano = db.Column(db.Integer, default=0)
+    usuario = db.Column(db.String(120), default="")
+    creado = db.Column(db.DateTime, default=datetime.now)
+
+    do = db.relationship("Operacion", back_populates="archivos")
+
+    @property
+    def ruta(self):
+        return Path(current_app.config["UPLOAD_DIR"]) / self.archivo if self.archivo else None
+
+    @property
+    def en_servidor(self):
+        return bool(self.archivo) and self.ruta.exists()
+
+
+@db.event.listens_for(ArchivoDO, "after_delete")
+def _borrar_documento_del_disco(_mapper, _conexion, doc):
+    try:
+        if doc.ruta:
+            doc.ruta.unlink(missing_ok=True)
+    except (OSError, RuntimeError):
+        pass
+
+
+def espacio_usado():
+    """Bytes de archivos guardados en el servidor (documentos de DO + adjuntos de correos + logo)."""
+    carpeta = Path(current_app.config["UPLOAD_DIR"])
+    if not carpeta.exists():
+        return 0
+    return sum(f.stat().st_size for f in carpeta.rglob("*") if f.is_file())
 
 
 @db.event.listens_for(ArchivoCorreo, "after_delete")

@@ -1,12 +1,20 @@
 """DO (documento de operación): consecutivo DO-AAAA-0001 para identificar cada proceso y su carpeta."""
 from datetime import date
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+import mimetypes
+import uuid
+from pathlib import Path
+
+from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, send_file,
+                   url_for)
+from werkzeug.utils import secure_filename
 from flask_login import current_user
 from sqlalchemy import or_
 
 from .. import db
-from ..models import ESTADOS_DO, MODALIDADES, TIPOS_OPERACION, Cliente, Cotizacion, Operacion, numero_do
+from ..models import (CATEGORIAS_DOCUMENTO, ESTADOS_DO, MODALIDADES, TIPOS_OPERACION, ArchivoDO, Cliente, Cotizacion,
+                      Operacion, espacio_usado, numero_do)
+from ..services import carpeta
 from . import a_fecha, obtener
 
 bp = Blueprint("operaciones", __name__, url_prefix="/do")
@@ -36,7 +44,13 @@ def lista():
         todas = [o for o in todas if o.estado == estado]
     tipos_usados = [t for (t,) in db.session.query(Operacion.tipo_operacion).distinct() if t]
     return render_template("operaciones/lista.html", operaciones=todas, q=q, estado=estado, tipo=tipo,
-                           estados=ESTADOS_DO, conteo=conteo, tipos=tipos_usados)
+                           estados=ESTADOS_DO, conteo=conteo, tipos=tipos_usados, espacio=_espacio())
+
+
+def _espacio():
+    usado = espacio_usado()
+    total = current_app.config["DISCO_GB"] * 1024 ** 3
+    return {"usado": usado, "total": total, "pct": min(100, round(usado / total * 100, 1)) if total else 0}
 
 
 def _desde_cotizacion(do, cot):
@@ -119,7 +133,104 @@ def editar(ident):
 
 @bp.route("/<int:ident>")
 def ver(ident):
-    return render_template("operaciones/ver.html", do=obtener(Operacion, ident), estados=ESTADOS_DO)
+    return render_template("operaciones/ver.html", do=obtener(Operacion, ident), estados=ESTADOS_DO,
+                           categorias=CATEGORIAS_DOCUMENTO, espacio=_espacio())
+
+
+# ----------------------------------------------------------------- Carpeta digital
+
+EXTENSIONES_DOC = {".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".xlsx", ".xls", ".xlsm", ".csv",
+                   ".docx", ".doc", ".pptx", ".txt", ".zip", ".rar", ".7z", ".xml", ".eml", ".msg"}
+
+
+@bp.route("/<int:ident>/documentos", methods=["POST"])
+def subir_documentos(ident):
+    do = obtener(Operacion, ident)
+    categoria = request.form.get("categoria") if request.form.get("categoria") in CATEGORIAS_DOCUMENTO else "Otros"
+    destino = Path(current_app.config["UPLOAD_DIR"]) / "do" / str(do.id)
+    agregados = 0
+    for archivo in request.files.getlist("documentos"):
+        if not archivo or not archivo.filename:
+            continue
+        nombre = archivo.filename.replace("/", "_").replace("\\", "_").strip()
+        extension = Path(nombre).suffix.lower()
+        if extension not in EXTENSIONES_DOC:
+            flash(f"«{nombre}» no se subió: tipo de archivo no permitido.", "error")
+            continue
+        contenido = archivo.read()
+        destino.mkdir(parents=True, exist_ok=True)
+        guardado = f"{uuid.uuid4().hex[:10]}_{secure_filename(nombre) or 'documento' + extension}"
+        (destino / guardado).write_bytes(contenido)
+        db.session.add(ArchivoDO(do=do, categoria=categoria, nombre=nombre, archivo=f"do/{do.id}/{guardado}",
+                                 tipo=archivo.mimetype or mimetypes.guess_type(nombre)[0] or "application/octet-stream",
+                                 tamano=len(contenido), usuario=current_user.nombre))
+        agregados += 1
+    db.session.commit()
+    if agregados:
+        flash(f"{agregados} {'documento subido' if agregados == 1 else 'documentos subidos'} a {categoria}.", "ok")
+    return redirect(url_for("operaciones.ver", ident=do.id) + "#documentos")
+
+
+@bp.route("/<int:ident>/documentos/<int:doc_id>")
+def ver_documento(ident, doc_id):
+    doc = ArchivoDO.query.filter_by(id=doc_id, do_id=ident).first_or_404()
+    if not doc.en_servidor:
+        flash("Ese documento ya se archivó en el PC: búscalo en la carpeta descargada.", "error")
+        return redirect(url_for("operaciones.ver", ident=ident) + "#documentos")
+    en_linea = doc.tipo.startswith("image/") or doc.tipo == "application/pdf"
+    return send_file(doc.ruta, mimetype=doc.tipo, as_attachment=not en_linea, download_name=doc.nombre)
+
+
+@bp.route("/<int:ident>/documentos/<int:doc_id>/quitar", methods=["POST"])
+def quitar_documento(ident, doc_id):
+    doc = ArchivoDO.query.filter_by(id=doc_id, do_id=ident).first_or_404()
+    nombre = doc.nombre
+    db.session.delete(doc)
+    db.session.commit()
+    flash(f"«{nombre}» eliminado de la carpeta.", "ok")
+    return redirect(url_for("operaciones.ver", ident=ident) + "#documentos")
+
+
+@bp.route("/<int:ident>/carpeta.zip")
+def descargar_carpeta(ident):
+    do = obtener(Operacion, ident)
+    zipf = carpeta.zip_de([do])
+    return send_file(zipf, mimetype="application/zip", as_attachment=True, download_name=f"{do.carpeta}.zip")
+
+
+@bp.route("/carpetas.zip")
+def descargar_varias():
+    """Varios DO en un solo ZIP (por periodo y estado)."""
+    desde, hasta = a_fecha(request.args.get("desde")), a_fecha(request.args.get("hasta"))
+    estado = request.args.get("estado", "cerrado")
+    consulta = Operacion.query
+    if estado in ESTADOS_DO:
+        consulta = consulta.filter(Operacion.estado == estado)
+    if desde:
+        consulta = consulta.filter(Operacion.fecha_apertura >= desde)
+    if hasta:
+        consulta = consulta.filter(Operacion.fecha_apertura <= hasta)
+    operaciones = consulta.order_by(Operacion.numero).all()
+    if not operaciones:
+        flash("No hay DO con esos filtros.", "error")
+        return redirect(url_for("operaciones.lista"))
+    nombre = f"DO {ESTADOS_DO.get(estado, 'todos').lower()}s" + (f" {desde:%Y-%m-%d}" if desde else "") + \
+        (f" a {hasta:%Y-%m-%d}" if hasta else "")
+    zipf = carpeta.zip_de(operaciones)
+    return send_file(zipf, mimetype="application/zip", as_attachment=True, download_name=f"{nombre}.zip")
+
+
+@bp.route("/<int:ident>/archivar", methods=["POST"])
+def archivar(ident):
+    do = obtener(Operacion, ident)
+    if do.estado not in ("cerrado", "anulado"):
+        flash("Solo se archivan los DO cerrados o anulados.", "error")
+        return redirect(url_for("operaciones.ver", ident=do.id))
+    liberado = carpeta.archivar(do)
+    from ..filtros import tamano
+
+    flash(f"{do.numero} archivado: se liberaron {tamano(liberado)} del servidor. La lista de documentos se conserva.", "ok")
+    return redirect(url_for("operaciones.ver", ident=do.id) + "#documentos")
 
 
 @bp.route("/<int:ident>/estado", methods=["POST"])

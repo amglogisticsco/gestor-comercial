@@ -273,3 +273,5 @@ details.fusionar > summary::-webkit-details-marker { display: none; }
 .do-vinculo .badge { margin-left: auto; }
 .b-emitido { background: var(--ok-suave); color: var(--ok); }
 [name=codigo_iata]::placeholder { text-transform: none; }
+.barra-espacio { display: inline-block; width: 160px; height: 8px; border-radius: 99px; background: var(--gris-suave); overflow: hidden; }
+.barra-espacio span { display: block; height: 100%; border-radius: 99px; }

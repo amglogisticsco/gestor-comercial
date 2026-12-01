@@ -697,3 +697,44 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
     # BL directo sin número: error claro
     r = post(c, "/guias/nueva?tipo=bl", {"numero": ""}, desde="/guias/nueva?tipo=bl")
     assert "número del BL" in r.get_data(as_text=True)
+
+
+def test_carpeta_digital_del_do(cliente_http):
+    """Subir documentos, descargar la carpeta en ZIP, archivar (libera espacio) y descarga por lotes."""
+    import io
+    import zipfile
+
+    from app.models import ArchivoDO, Operacion
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Liurisa Investment Limited")
+        db.session.add(cli)
+        db.session.commit()
+        op = Operacion(numero="DO-2026-0001", cliente_id=cli.id, tipo_operacion="Exportación", fecha_apertura=date.today())
+        db.session.add(op)
+        db.session.commit()
+        ident = op.id
+    datos = {"categoria": "Factura comercial", "_csrf": csrf(c, f"/do/{ident}"),
+             "documentos": [(io.BytesIO(b"%PDF-1.4 factura"), "Factura 123.pdf"), (io.BytesIO(b"foto"), "foto.jpg")]}
+    r = c.post(f"/do/{ident}/documentos", data=datos, content_type="multipart/form-data", follow_redirects=True)
+    assert "2 documentos subidos" in r.get_data(as_text=True)
+    r = c.get(f"/do/{ident}/carpeta.zip")
+    nombres = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
+    assert "DO-2026-0001 - Liurisa Investment Limited/Factura comercial/Factura 123.pdf" in nombres
+    assert any(n.endswith("Resumen DO-2026-0001.txt") for n in nombres)
+    # Archivar solo si está cerrado
+    r = post(c, f"/do/{ident}/archivar", {}, desde=f"/do/{ident}")
+    assert "Solo se archivan" in r.get_data(as_text=True)
+    post(c, f"/do/{ident}/estado", {"estado": "cerrado"}, desde=f"/do/{ident}")
+    with c.app.app_context():
+        rutas = [a.ruta for a in ArchivoDO.query.all()]
+        assert all(p.exists() for p in rutas)
+    r = post(c, f"/do/{ident}/archivar", {}, desde=f"/do/{ident}")
+    assert "archivado: se liberaron" in r.get_data(as_text=True)
+    with c.app.app_context():
+        assert not any(p.exists() for p in rutas) and ArchivoDO.query.count() == 2  # la lista se conserva
+    r = c.get("/do/carpetas.zip?estado=cerrado")
+    assert r.status_code == 200 and zipfile.ZipFile(io.BytesIO(r.data)).namelist()
+    assert c.get(f"/do/{ident}").status_code == 200 and c.get("/do/").status_code == 200

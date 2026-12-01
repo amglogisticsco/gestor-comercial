@@ -6,6 +6,19 @@
   <div><h1>DO</h1><p>Consecutivo de operaciones. Cada DO identifica la carpeta del proceso.</p></div>
   <a class="btn btn-primario" href="{{ url_for('operaciones.nuevo') }}">{{ icono('mas') }} Abrir DO</a>
 </div>
+<details class="tarjeta" style="padding:12px 18px">
+  <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <span><strong>Descargar y archivar carpetas</strong> <span class="small muted">· espacio en el servidor: {{ espacio.usado|tamano }} de {{ espacio.total|tamano }} ({{ espacio.pct }} %)</span></span>
+    <span class="barra-espacio"><span style="width:{{ espacio.pct }}%;background:{{ 'var(--error)' if espacio.pct > 85 else ('var(--alerta)' if espacio.pct > 65 else 'var(--ok)') }}"></span></span>
+  </summary>
+  <form method="get" action="{{ url_for('operaciones.descargar_varias') }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px">
+    <div><label>Estado</label><select name="estado" style="width:auto">{% for k, v in estados.items() %}<option value="{{ k }}" {{ 'selected' if k == 'cerrado' }}>{{ v }}s</option>{% endfor %}<option value="">Todos</option></select></div>
+    <div><label>Abiertos desde</label><input type="date" name="desde"></div>
+    <div><label>Hasta</label><input type="date" name="hasta"></div>
+    <button class="btn" type="submit">{{ icono('descargar') }} Descargar ZIP</button>
+    <span class="small muted" style="flex-basis:100%">Un solo ZIP con una carpeta por DO (documentos, cotización, solicitudes de fondos, guías y adjuntos). Guárdalo en tu PC, disco externo o Drive; luego, en cada DO cerrado, usa «Archivar y liberar espacio».</span>
+  </form>
+</details>
 <div class="pestanas">
   <a href="{{ url_for('operaciones.lista', q=q, tipo=tipo) }}" class="{{ 'activo' if not estado }}">Todos</a>
   {% for k, v in estados.items() if conteo[k] %}<a href="{{ url_for('operaciones.lista', estado=k, q=q, tipo=tipo) }}" class="{{ 'activo' if estado == k }}">{{ v }} <span class="small muted">{{ conteo[k] }}</span></a>{% endfor %}

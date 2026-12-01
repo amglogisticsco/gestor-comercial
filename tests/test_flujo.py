@@ -638,7 +638,13 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
         assert NumeroGuia.query.filter_by(numero="045-12345675").one().documento_id == mid
     # Hija desde el DO
     html = c.get(f"/guias/nueva?tipo=hawb&do_id={op_id}&master_id={mid}").get_data(as_text=True)
-    assert "AMGA-0001" in html and "LIURISA" in html
+    assert 'name="numero" value="DO-2026-0001"' in html and "LIURISA" in html  # por defecto: N.º del DO
+    with c.app.app_context():
+        from app.models import Empresa
+        Empresa.actual().hija_numero = "consecutivo"
+        db.session.commit()
+    html = c.get(f"/guias/nueva?tipo=hawb&do_id={op_id}&master_id={mid}").get_data(as_text=True)
+    assert 'name="numero" value="AMGA-0001"' in html
     r = post(c, "/guias/nueva?tipo=hawb", {"master_id": str(mid), "numero": "AMGA-0001", "do_id": str(op_id),
                                            "embarcador": "LIURISA", "piezas": "4", "peso_bruto": "120,5",
                                            "descripcion": "MUEBLES"}, desde="/guias/nueva?tipo=hawb")

@@ -101,7 +101,7 @@ def _prellenar(doc, op, master):
         doc.embarcador = doc.embarcador or _datos_empresa()
         doc.descripcion = CONSOLIDADO[doc.tipo]
     if doc.tipo in DOC_HIJOS:
-        doc.numero = numero_hija(doc.tipo)
+        doc.numero = numero_hija(doc.tipo, op)
 
 
 def _numero_guia(doc):
@@ -158,7 +158,7 @@ def _guardar(doc):
             return False
         doc.master_id = master.id
         if not doc.numero:
-            doc.numero = numero_hija(doc.tipo)
+            doc.numero = numero_hija(doc.tipo, op)
     error = _numero_guia(doc)
     if error:
         flash(error, "error")
@@ -194,7 +194,8 @@ def _contexto(doc):
     for n in NumeroGuia.query.filter_by(documento_id=None, anulado=False).all():
         stock[n.proveedor_id] = stock.get(n.proveedor_id, 0) + 1
     return {"d": doc, "tipos": TIPOS_DOCUMENTO, "transportistas": _transportistas(aereo), "masters": masters,
-            "operaciones": operaciones, "stock": stock}
+            "operaciones": operaciones, "stock": stock,
+            "numero_do": (Empresa.actual().hija_numero or "do") == "do"}
 
 
 @bp.route("/nueva", methods=["GET", "POST"])

@@ -111,7 +111,8 @@ class Empresa(db.Model):
     cumple_mensaje = db.Column(db.Text, default="")
     cot_siguiente = db.Column(db.Integer, default=1)
     do_siguiente = db.Column(db.Integer, default=1)  # para continuar el consecutivo de DO…
-    do_anio = db.Column(db.Integer, nullable=True)  # …solo en el año en que se configuró  # para continuar la numeración del Excel
+    do_anio = db.Column(db.Integer, nullable=True)  # …solo en el año en que se configuró
+    hija_numero = db.Column(db.String(12), default="do")  # guías hijas/BL hijos: "do" = N.º del DO, "consecutivo" = AMGA-0001  # para continuar la numeración del Excel
     catalogo_version = db.Column(db.Integer, default=0)  # el catálogo inicial se carga una sola vez
 
     @staticmethod
@@ -903,8 +904,16 @@ class DocumentoTransporte(db.Model):
         return partes[0], f"{partes[1][:4]} {partes[1][4:]}"
 
 
-def numero_hija(tipo):
-    """Consecutivo continuo AMG para guías hijas y BL hijos: AMGA-0001 / AMGM-0001."""
+def numero_hija(tipo, operacion=None):
+    """Número de la guía hija / BL hijo: el mismo del DO (si así está configurado) o el consecutivo AMGA-0001."""
+    if operacion is not None and (Empresa.actual().hija_numero or "do") == "do":
+        usados = {n for (n,) in db.session.query(DocumentoTransporte.numero)
+                  .filter(DocumentoTransporte.tipo == tipo, DocumentoTransporte.numero.like(f"{operacion.numero}%"))}
+        numero, extra = operacion.numero, 1
+        while numero in usados:  # un DO con dos hijas: DO-2026-0001-2
+            extra += 1
+            numero = f"{operacion.numero}-{extra}"
+        return numero
     prefijo = PREFIJO_HIJAS[tipo]
     numeros = [int(m.group(1)) for (valor,) in db.session.query(DocumentoTransporte.numero)
                .filter(DocumentoTransporte.tipo == tipo)

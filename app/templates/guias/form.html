@@ -27,10 +27,10 @@
       <div class="c-4"><label>Número {{ d.sigla }}</label>
         <input type="text" name="numero" value="{{ d.numero or '' }}" {% if d.tipo in ('awb', 'mawb') %}placeholder="Vacío = siguiente disponible"{% elif d.tipo in ('bl', 'mbl') %}placeholder="Número que da la naviera" required{% endif %}>
         {% if d.tipo in ('awb', 'mawb') %}<div class="ayuda">Prefijo de la aerolínea + 8 dígitos. Se valida el dígito de control.</div>
-        {% elif d.es_hija %}<div class="ayuda">Consecutivo de AMG. Puedes cambiarlo.</div>{% endif %}</div>
+        {% elif d.es_hija %}<div class="ayuda">{{ 'Igual al número del DO' if numero_do else 'Consecutivo de AMG' }}. Puedes cambiarlo.</div>{% endif %}</div>
       <div class="c-4"><label>DO <span class="opc">(opcional)</span></label>
         <select name="do_id"><option value="">Sin DO</option>
-          {% for o in operaciones %}<option value="{{ o.id }}" {{ 'selected' if o.id == d.do_id }}>{{ o.numero }} · {{ o.cliente.razon_social }}</option>{% endfor %}
+          {% for o in operaciones %}<option value="{{ o.id }}" data-numero="{{ o.numero }}" {{ 'selected' if o.id == d.do_id }}>{{ o.numero }} · {{ o.cliente.razon_social }}</option>{% endfor %}
         </select></div>
       <div class="c-2"><label>Fecha</label><input type="date" name="fecha" value="{{ d.fecha.isoformat() if d.fecha }}"></div>
       <div class="c-2"><label>Lugar de emisión</label><input type="text" name="lugar_emision" value="{{ d.lugar_emision or '' }}"></div>
@@ -119,6 +119,15 @@
 {% block scripts %}
 {% if d.es_hija %}
 <script>
+{% if numero_do %}
+// El número de la hija sigue al DO elegido (si no lo cambiaron a mano)
+(() => {
+  const num = document.querySelector('[name=numero]'), sel = document.querySelector('[name=do_id]');
+  let auto = num.value === (sel.selectedOptions[0] || {}).dataset?.numero || !num.value;
+  num.addEventListener('input', () => auto = false);
+  sel.addEventListener('change', () => { const n = sel.selectedOptions[0].dataset.numero; if (auto && n) num.value = n; });
+})();
+{% endif %}
 // La hija toma la aerolínea/naviera, la ruta y el vuelo de su master
 document.querySelector('[name=master_id]').addEventListener('change', e => {
   const op = e.target.selectedOptions[0]; if (!op || !op.dataset.master) return;

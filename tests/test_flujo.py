@@ -822,3 +822,20 @@ def test_rentabilidad_do(cliente_http):
         _, total = db.session.get(Operacion, ident).rentabilidad()
         assert total["utilidad"] == 350 * 4000 - 800000
     assert "Utilidad total" in c.get(f"/do/{ident}").get_data(as_text=True)
+
+
+def test_informes(cliente_http):
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        from app.models import Operacion
+        cli = Cliente(razon_social="Solinoff")
+        db.session.add(cli)
+        db.session.commit()
+        db.session.add_all([Cotizacion(numero="COT-0100", cliente_id=cli.id, fecha=date.today(), estado="aprobada", moneda="USD"),
+                            Operacion(numero="DO-2026-0100", cliente_id=cli.id, tipo_operacion="Exportación",
+                                      modalidad="Aéreo", fecha_apertura=date.today())])
+        db.session.commit()
+    html = c.get("/informes/").get_data(as_text=True)
+    assert "Clientes que más compran" in html and "Solinoff" in html and "Exportación" in html
+    assert c.get(f"/informes/?anio={date.today().year - 1}").status_code == 200

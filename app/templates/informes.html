@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono with context %}
+{% block titulo %}Informes{% endblock %}
+{% macro columnas(datos, campo, titulo_tip) -%}
+{% set maximo = (datos|map(attribute=campo)|max) or 1 %}
+<div class="columnas" role="img" aria-label="{{ titulo_tip }}">
+  {% for m in datos %}
+  <div class="col {{ 'futuro' if m.futuro }}" title="{{ m.nombre }}: {{ m[campo] }} {{ titulo_tip|lower }}{% if campo == 'cotizaciones' and m.cotizaciones %} · {{ m.aceptadas }} aceptadas{% if m.usd %} · {{ m.usd|moneda('USD') }}{% endif %}{% if m.cop %} · {{ m.cop|moneda('COP') }}{% endif %}{% endif %}">
+    <span class="col-valor">{{ m[campo] if m[campo] else '' }}</span>
+    <span class="col-barra" style="height:{{ (m[campo] / maximo * 100)|round(1) }}%"></span>
+    <span class="col-mes">{{ m.nombre }}</span>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+{% macro barras(pares, sufijo='') -%}
+{% set maximo = (pares|map(attribute=1)|max) or 1 %}
+<ul class="barras-h">{% for nombre, n in pares %}
+  <li title="{{ nombre }}: {{ n }}{{ sufijo }}"><span class="bh-nombre">{{ nombre }}</span><span class="bh-pista"><span class="bh-barra" style="width:{{ (n / maximo * 100)|round(1) }}%"></span></span><span class="bh-valor num">{{ n }}</span></li>
+{% endfor %}</ul>
+{%- endmacro %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Informes</h1><p>Cómo va el negocio en {{ anio }}.</p></div>
+  <form method="get"><select name="anio" onchange="this.form.submit()" style="width:auto">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+</div>
+
+<div class="kpis">
+  <div class="tarjeta kpi"><div class="etiqueta">Cotizaciones</div><div class="valor">{{ kpi.cotizaciones }}</div><div class="detalle">{{ kpi.aceptadas }} aceptadas</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Tasa de aceptación</div><div class="valor">{{ (kpi.tasa ~ ' %') if kpi.tasa is not none else '—' }}</div><div class="detalle">{{ kpi.aceptadas }} de {{ kpi.decididas }} enviadas</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Vendido (aceptado)</div><div class="valor">{{ kpi.usd|moneda('USD') }}</div><div class="detalle">{% if kpi.cop %}+ {{ kpi.cop|moneda('COP') }}{% else %}en cotizaciones aceptadas{% endif %}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">DO abiertos</div><div class="valor">{{ kpi.do }}</div><div class="detalle">operaciones del año</div></div>
+</div>
+
+<div class="rejilla-2">
+  <div class="tarjeta"><div class="tarjeta-cab"><h2>Cotizaciones por mes</h2><span class="small muted">Pasa el mouse para ver el detalle</span></div>
+    <div class="tarjeta-cuerpo">{{ columnas(meses, 'cotizaciones', 'Cotizaciones') }}</div></div>
+  <div class="tarjeta"><div class="tarjeta-cab"><h2>DO abiertos por mes</h2></div>
+    <div class="tarjeta-cuerpo">{{ columnas(meses, 'do', 'DO abiertos') }}</div></div>
+</div>
+
+<div class="rejilla-2">
+  <div class="tarjeta"><div class="tarjeta-cab"><h2>DO por tipo de operación</h2></div>
+    <div class="tarjeta-cuerpo">{% if por_tipo %}{{ barras(por_tipo, ' DO') }}{% else %}<div class="vacio" style="padding:10px">Sin DO en {{ anio }}.</div>{% endif %}</div></div>
+  <div class="tarjeta"><div class="tarjeta-cab"><h2>DO por modalidad</h2></div>
+    <div class="tarjeta-cuerpo">{% if por_modalidad %}{{ barras(por_modalidad, ' DO') }}{% else %}<div class="vacio" style="padding:10px">Sin DO en {{ anio }}.</div>{% endif %}</div></div>
+</div>
+
+<div class="tarjeta"><div class="tarjeta-cab"><h2>Clientes que más compran</h2><span class="small muted">Por cotizaciones aceptadas</span></div>
+  {% if top %}
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Cliente</th><th class="der">Cotizaciones</th><th class="der">Aceptadas</th><th class="der">Aceptación</th><th class="der">Vendido USD</th><th class="der">Vendido COP</th><th class="der">DO</th></tr></thead>
+    <tbody>{% for nombre, r in top %}
+      <tr><td class="principal-celda">{{ nombre }}</td><td class="der num">{{ r.cotizaciones }}</td><td class="der num">{{ r.aceptadas }}</td>
+        <td class="der num">{{ ((r.aceptadas / r.cotizaciones * 100)|round|int ~ ' %') if r.cotizaciones else '—' }}</td>
+        <td class="der num">{{ r.usd|moneda('USD') if r.usd else '—' }}</td><td class="der num">{{ r.cop|moneda('COP') if r.cop else '—' }}</td><td class="der num">{{ r.do or '—' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<div class="vacio">Sin cotizaciones en {{ anio }}.</div>{% endif %}
+</div>
+
+<div class="tarjeta"><div class="tarjeta-cab"><h2>Rentabilidad por mes</h2><span class="small muted">DO con ingresos y costos registrados, por mes de apertura</span></div>
+  {% if rent %}
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Mes</th><th class="der">DO</th><th>Moneda</th><th class="der">Ingresos</th><th class="der">Costos</th><th class="der">Utilidad</th><th class="der">Margen</th></tr></thead>
+    <tbody>{% for f in rent %}{% for mon, v in f.monedas.items() %}
+      <tr><td>{% if loop.first %}<strong>{{ f.mes }}</strong>{% endif %}</td><td class="der num">{{ f.do if loop.first }}</td><td class="small">{{ mon }}</td>
+        <td class="der num">{{ v.ingresos|moneda(mon) }}</td><td class="der num">{{ v.costos|moneda(mon) }}</td>
+        <td class="der num {{ 'txt-error' if v.utilidad < 0 else 'txt-ok' }}">{{ v.utilidad|moneda(mon) }}</td>
+        <td class="der num">{{ ((v.utilidad / v.ingresos * 100)|round(1) ~ ' %')|replace('.', ',') if v.ingresos else '—' }}</td></tr>
+    {% endfor %}{% endfor %}</tbody>
+    <tfoot>{% for mon, v in rent_total.items() %}
+      <tr><td colspan="2"><strong>{{ 'Total año' if loop.first }}</strong></td><td class="small"><strong>{{ mon }}</strong></td>
+        <td class="der num"><strong>{{ v.ingresos|moneda(mon) }}</strong></td><td class="der num"><strong>{{ v.costos|moneda(mon) }}</strong></td>
+        <td class="der num {{ 'txt-error' if v.utilidad < 0 else 'txt-ok' }}"><strong>{{ v.utilidad|moneda(mon) }}</strong></td>
+        <td class="der num"><strong>{{ ((v.utilidad / v.ingresos * 100)|round(1) ~ ' %')|replace('.', ',') if v.ingresos else '—' }}</strong></td></tr>
+    {% endfor %}</tfoot></table></div>
+  {% else %}<div class="vacio">Aún no hay DO con rentabilidad registrada en {{ anio }}. Regístrala en cada DO (tarjeta «Rentabilidad»).</div>{% endif %}
+</div>
+{% endblock %}

@@ -704,6 +704,25 @@ class Operacion(db.Model):
     cliente = db.relationship("Cliente", back_populates="operaciones")
     archivos = db.relationship("ArchivoDO", back_populates="do", cascade="all, delete-orphan",
                                order_by="ArchivoDO.categoria, ArchivoDO.id")
+    hitos = db.relationship("HitoDO", back_populates="do", cascade="all, delete-orphan")
+
+    @property
+    def es_aereo(self):
+        return (self.modalidad or "").lower() in ("aéreo", "aereo")
+
+    def etapas(self):
+        """[(clave, nombre_es, nombre_en, hito o None)] según la modalidad."""
+        por_clave = {h.clave: h for h in self.hitos}
+        nombres = HITOS_AEREO if self.es_aereo else HITOS_MARITIMO
+        return [(k, es, en, por_clave.get(k)) for k, es, en in nombres]
+
+    def hito_hecho(self, clave):
+        return any(h.clave == clave and h.fecha for h in self.hitos)
+
+    @property
+    def etapa_actual(self):
+        hechas = [nombre for _, nombre, _, h in self.etapas() if h and h.fecha]
+        return hechas[-1] if hechas else ""
     cotizacion = db.relationship("Cotizacion", back_populates="operaciones")
     anticipos = db.relationship("Anticipo", back_populates="do", order_by="desc(Anticipo.id)")
     documentos = db.relationship("DocumentoTransporte", back_populates="do", order_by="DocumentoTransporte.id")
@@ -1003,6 +1022,31 @@ class ArchivoCorreo(db.Model):
     @property
     def ruta(self):
         return Path(current_app.config["UPLOAD_DIR"]) / self.archivo
+
+
+HITOS_MARITIMO = [("booking", "Booking confirmado", "Booking confirmed"),
+                  ("recibido", "Carga recibida / cargue", "Cargo received / loaded"),
+                  ("salida", "Zarpe", "Vessel departed"),
+                  ("arribo", "Arribo a destino", "Arrived at destination"),
+                  ("aduana", "Trámite aduanero / levante", "Customs clearance"),
+                  ("entrega", "Entrega final", "Final delivery")]
+HITOS_AEREO = [("booking", "Reserva confirmada", "Booking confirmed"),
+               ("recibido", "Carga recibida en aerolínea", "Cargo received by airline"),
+               ("salida", "Salida del vuelo", "Flight departed"),
+               ("arribo", "Llegada a destino", "Arrived at destination"),
+               ("aduana", "Trámite aduanero / levante", "Customs clearance"),
+               ("entrega", "Entrega final", "Final delivery")]
+
+
+class HitoDO(db.Model):
+    """Etapa cumplida (o estimada) del proceso, para el seguimiento al cliente."""
+    id = db.Column(db.Integer, primary_key=True)
+    do_id = db.Column(db.Integer, db.ForeignKey("operacion.id"), nullable=False)
+    clave = db.Column(db.String(20), nullable=False)
+    fecha = db.Column(db.Date, nullable=True)  # fecha real; vacía = pendiente
+    nota = db.Column(db.String(200), default="")
+
+    do = db.relationship("Operacion", back_populates="hitos")
 
 
 CATEGORIAS_DOCUMENTO = ["Factura comercial", "Lista de empaque", "BL / Guía", "DEX / Declaración", "Certificados",

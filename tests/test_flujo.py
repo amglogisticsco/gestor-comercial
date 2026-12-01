@@ -756,3 +756,33 @@ def test_copia_de_seguridad(cliente_http):
     assert libro["Clientes"]["B2"].value == "Solinoff"
     r = c.get("/configuracion/copia.db")
     assert r.status_code == 200 and r.data[:15] == b"SQLite format 3"
+
+
+def test_seguimiento_y_recordatorios(cliente_http):
+    from datetime import timedelta
+
+    from app.models import Correo, Operacion
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Solinoff", contacto_nombre="Abrahan", tratamiento="Sr.", email="a@s.test")
+        db.session.add(cli)
+        db.session.commit()
+        op = Operacion(numero="DO-2026-0009", cliente_id=cli.id, modalidad="Marítimo", tipo_operacion="Importación",
+                       eta=date.today() + timedelta(days=2), doc_transporte="MEDU123")
+        cot = Cotizacion(numero="COT-0777", cliente_id=cli.id, fecha=date.today() - timedelta(days=5), estado="enviada",
+                         validez_dias=15)
+        db.session.add_all([op, cot])
+        db.session.commit()
+        ident = op.id
+    html = c.get("/").get_data(as_text=True)
+    assert "Recordatorios" in html and "COT-0777" in html and "DO-2026-0009" in html and "llega en 2 días" in html
+    r = post(c, f"/do/{ident}/seguimiento", {"fecha_booking": date.today().isoformat(), "nota_booking": "BK-55",
+                                             "fecha_salida": date.today().isoformat(), "nota_salida": "MSC ANNA",
+                                             "accion": "correo"}, desde=f"/do/{ident}")
+    html = r.get_data(as_text=True)
+    assert "Revisar y enviar" in html and "Buen día, Sr. Abrahan" in html and "✔ Zarpe" in html and "○ Arribo a destino" in html
+    with c.app.app_context():
+        assert db.session.get(Operacion, ident).estado == "en_proceso"
+        assert Correo.query.filter_by(tipo="seguimiento").one().estado == "borrador"

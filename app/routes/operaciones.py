@@ -137,6 +137,38 @@ def ver(ident):
                            categorias=CATEGORIAS_DOCUMENTO, espacio=_espacio())
 
 
+# ----------------------------------------------------------------- Seguimiento
+
+@bp.route("/<int:ident>/seguimiento", methods=["POST"])
+def guardar_seguimiento(ident):
+    from ..models import HitoDO
+
+    do = obtener(Operacion, ident)
+    por_clave = {h.clave: h for h in do.hitos}
+    for clave, *_ in do.etapas():
+        fecha = a_fecha(request.form.get(f"fecha_{clave}"))
+        nota = request.form.get(f"nota_{clave}", "").strip()
+        hito = por_clave.get(clave)
+        if fecha or nota:
+            if not hito:
+                hito = HitoDO(do=do, clave=clave)
+                db.session.add(hito)
+            hito.fecha, hito.nota = fecha, nota
+        elif hito:
+            db.session.delete(hito)
+    do.eta = a_fecha(request.form.get("eta")) or do.eta
+    if do.estado == "abierto" and any(h.fecha for h in do.hitos):
+        do.estado = "en_proceso"
+    db.session.commit()
+    flash("Seguimiento actualizado.", "ok")
+    if request.form.get("accion") == "correo":
+        from ..services import correo as servicio_correo
+
+        borrador = servicio_correo.borrador_seguimiento(do)
+        return redirect(url_for("correos.editar", ident=borrador.id))
+    return redirect(url_for("operaciones.ver", ident=do.id) + "#seguimiento")
+
+
 # ----------------------------------------------------------------- Carpeta digital
 
 EXTENSIONES_DOC = {".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".xlsx", ".xls", ".xlsm", ".csv",

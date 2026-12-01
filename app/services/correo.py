@@ -227,6 +227,48 @@ def _textos_guia(doc, contacto, idioma):
     return asunto, cuerpo
 
 
+def _textos_seguimiento(do, idioma):
+    """Correo de estado de la carga: etapas cumplidas y pendientes del DO."""
+    empresa = Empresa.actual()
+    en = idioma == "en"
+    lineas = []
+    for _, es_txt, en_txt, hito in do.etapas():
+        nombre = en_txt if en else es_txt
+        if hito and hito.fecha:
+            fecha = _fecha_en(hito.fecha) if en else fecha_larga(hito.fecha)
+            lineas.append(f"✔ {nombre}: {fecha}" + (f" ({hito.nota})" if hito.nota else ""))
+        elif hito and hito.nota:
+            lineas.append(f"○ {nombre}: {hito.nota}")
+        else:
+            lineas.append(f"○ {nombre}: {'pending' if en else 'pendiente'}")
+    datos = [x for x in (do.ruta, f"{'B/L / AWB' if en else 'BL / guía'}: {do.doc_transporte}" if do.doc_transporte else "",
+                         (f"Containers: {do.contenedores}" if en else f"Contenedores: {do.contenedores}") if do.contenedores else "") if x]
+    eta = ""
+    if do.eta and not do.hito_hecho("arribo"):
+        eta = (f"\nEstimated arrival (ETA): {_fecha_en(do.eta)}" if en else f"\nFecha estimada de arribo (ETA): {fecha_larga(do.eta)}")
+    ref = f" – {do.referencia_cliente}" if do.referencia_cliente else ""
+    if en:
+        asunto = f"Shipment status {do.numero}{ref} – {empresa.nombre}"
+        cuerpo = (f"{_saludo(do.cliente, 'en')}\n\nPlease find below the status of your shipment {do.numero}"
+                  f"{' (' + ' · '.join(datos) + ')' if datos else ''}:\n\n" + "\n".join(lineas) + f"\n{eta}\n\n"
+                  "We will keep you informed. Please let us know if you have any questions.\n\nBest regards,")
+    else:
+        asunto = f"Estado de su carga {do.numero}{ref} – {empresa.nombre}"
+        cuerpo = (f"{_saludo(do.cliente, 'es')}\n\nReciba un cordial saludo. Le compartimos el estado de su operación {do.numero}"
+                  f"{' (' + ' · '.join(datos) + ')' if datos else ''}:\n\n" + "\n".join(lineas) + f"\n{eta}\n\n"
+                  "Le mantendremos informado. Quedamos atentos a cualquier inquietud.\n\nCordial saludo,")
+    return asunto, cuerpo.replace("\n\n\n\n", "\n\n").replace("\n\n\n", "\n\n")
+
+
+def borrador_seguimiento(do):
+    idioma = idioma_preferido(do.cliente)
+    asunto, cuerpo = _textos_seguimiento(do, idioma)
+    correo = _crear(do.cliente, "seguimiento", asunto, cuerpo, idioma=idioma)
+    correo.ref_id = do.id
+    db.session.commit()
+    return correo
+
+
 def borrador_guia(doc, cliente=None, proveedor=None):
     contacto = cliente or proveedor
     idioma = idioma_preferido(contacto)
@@ -261,6 +303,12 @@ def textos(correo, idioma):
         return _textos_cotizacion(correo.adjunto, idioma)
     if correo.tipo == "anticipo" and correo.adjunto:
         return _textos_anticipo(correo.adjunto, idioma)
+    if correo.tipo == "seguimiento" and correo.ref_id:
+        from ..models import Operacion
+
+        do = db.session.get(Operacion, correo.ref_id)
+        if do:
+            return _textos_seguimiento(do, idioma)
     if correo.tipo == "guia" and correo.adjunto:
         return _textos_guia(correo.adjunto, correo.cliente or correo.proveedor, idioma)
     if correo.tipo == "cumpleanos" and correo.cliente:

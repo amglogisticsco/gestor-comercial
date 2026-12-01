@@ -38,6 +38,27 @@
     {% if do.notas %}<h3 style="margin:16px 0 6px">Notas</h3><p style="margin:0">{{ do.notas|parrafos }}</p>{% endif %}
     </div></div>
 
+    <form class="tarjeta" id="seguimiento" method="post" action="{{ url_for('operaciones.guardar_seguimiento', ident=do.id) }}">{{ csrf() }}
+      <div class="tarjeta-cab"><h2>Seguimiento de la carga</h2>
+        <div style="display:flex;align-items:center;gap:8px"><label for="eta" style="margin:0" class="small">ETA</label>
+          <input type="date" name="eta" id="eta" value="{{ do.eta.isoformat() if do.eta }}" style="width:150px;height:32px"></div></div>
+      <ol class="hitos">{% for clave, nombre, _, h in do.etapas() %}
+        <li class="{{ 'hecho' if h and h.fecha }}">
+          <span class="hito-punto"></span>
+          <span class="hito-nombre">{{ nombre }}</span>
+          <input type="date" name="fecha_{{ clave }}" value="{{ h.fecha.isoformat() if h and h.fecha }}" title="Fecha en que se cumplió">
+          <input type="text" name="nota_{{ clave }}" value="{{ h.nota if h else '' }}" placeholder="{{ {'booking': 'N.º de booking / reserva', 'salida': 'Buque o vuelo', 'arribo': 'Puerto / aeropuerto', 'aduana': 'Levante, DEX…', 'entrega': 'Recibió…'}.get(clave, 'Nota') }}">
+        </li>{% endfor %}
+      </ol>
+      <div class="pie-form" style="justify-content:space-between">
+        <span class="small muted">Escribe la fecha cuando se cumpla cada etapa.</span>
+        <div class="acciones">
+          <button class="btn" type="submit" name="accion" value="guardar">Guardar</button>
+          <button class="btn btn-primario" type="submit" name="accion" value="correo">{{ icono('correo') }} Correo de estado al cliente</button>
+        </div>
+      </div>
+    </form>
+
     {% set aereo = (do.modalidad or '')|lower in ('aéreo', 'aereo') %}
     {% set maritimo = (do.modalidad or '')|lower in ('marítimo', 'maritimo', 'multimodal') %}
     <div class="tarjeta">

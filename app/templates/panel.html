@@ -17,8 +17,19 @@
   <div class="tarjeta kpi"><div class="etiqueta">Cotizado este mes</div><div class="valor">{{ kpi.cotizado_mes_usd|moneda('USD') }}</div><div class="detalle">{% if kpi.cotizado_mes_cop %}+ {{ kpi.cotizado_mes_cop|moneda('COP') }} · {% endif %}{{ kpi.cotizaciones_mes }} {{ "cotización" if kpi.cotizaciones_mes == 1 else "cotizaciones" }}</div></div>
   <div class="tarjeta kpi"><div class="etiqueta">Tasa de aceptación</div><div class="valor">{{ ((kpi.aceptadas / kpi.decididas * 100)|round|int ~ ' %') if kpi.decididas else '—' }}</div><div class="detalle">{{ kpi.aceptadas }} aceptadas de {{ kpi.decididas }} enviadas</div></div>
   <div class="tarjeta kpi"><div class="etiqueta">Esperando respuesta</div><div class="valor">{{ kpi.en_espera }}</div><div class="detalle">cotizaciones enviadas</div></div>
-  <div class="tarjeta kpi"><div class="etiqueta">Fondos por cobrar</div><div class="valor">{{ kpi.por_cobrar|moneda }}</div><div class="detalle">{{ kpi.anticipos_pendientes }} {{ "solicitud" if kpi.anticipos_pendientes == 1 else "solicitudes" }}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Fondos por cobrar</div><div class="valor">{{ kpi.por_cobrar|moneda }}</div><div class="detalle">{% if kpi.por_cobrar_usd %}+ {{ kpi.por_cobrar_usd|moneda('USD') }} · {% endif %}{{ kpi.anticipos_pendientes }} {{ "solicitud" if kpi.anticipos_pendientes == 1 else "solicitudes" }}</div></div>
 </div>
+
+{% if avisos %}
+<div class="tarjeta recordatorios">
+  <div class="tarjeta-cab"><h2>Recordatorios</h2><span class="small muted">{{ avisos|length }} {{ 'pendiente' if avisos|length == 1 else 'pendientes' }}</span></div>
+  <ul class="lista-simple">{% for a in avisos %}
+    <li><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="punto-aviso p-{{ a.nivel }}"></span>
+      <div style="min-width:0"><a class="principal-celda" href="{{ url_for(a.url[0], ident=a.url[1]) }}">{{ a.texto }}</a><div class="small muted">{{ a.detalle }}</div></div></div>
+      <a class="btn btn-sm" href="{{ url_for(a.url[0], ident=a.url[1]) }}">{{ a.accion }}</a></li>
+  {% endfor %}</ul>
+</div>
+{% endif %}
 
 <div class="rejilla-3-1">
   <div>

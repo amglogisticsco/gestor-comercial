@@ -738,3 +738,21 @@ def test_carpeta_digital_del_do(cliente_http):
     r = c.get("/do/carpetas.zip?estado=cerrado")
     assert r.status_code == 200 and zipfile.ZipFile(io.BytesIO(r.data)).namelist()
     assert c.get(f"/do/{ident}").status_code == 200 and c.get("/do/").status_code == 200
+
+
+def test_copia_de_seguridad(cliente_http):
+    import io
+
+    import openpyxl
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        db.session.add(Cliente(razon_social="Solinoff"))
+        db.session.commit()
+    r = c.get("/configuracion/copia.xlsx")
+    libro = openpyxl.load_workbook(io.BytesIO(r.data))
+    assert {"Clientes", "Cotizaciones", "DO", "Guías y BL"} <= set(libro.sheetnames)
+    assert libro["Clientes"]["B2"].value == "Solinoff"
+    r = c.get("/configuracion/copia.db")
+    assert r.status_code == 200 and r.data[:15] == b"SQLite format 3"

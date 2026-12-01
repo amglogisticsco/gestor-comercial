@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf with context %}
+{% from "_macros.html" import csrf, icono with context %}
 {% block titulo %}Configuración{% endblock %}
 {% block contenido %}
 <div class="encabezado"><div><h1>Configuración</h1><p>Datos que aparecen en tus cotizaciones, solicitudes de fondos y correos.</p></div>
@@ -70,4 +70,18 @@
     <div class="pie-form"><button class="btn btn-primario" type="submit">Guardar configuración</button></div>
   </div>
 </form>
+
+<div class="tarjeta" id="copia">
+  <div class="tarjeta-cab"><h2>Copia de seguridad</h2><span class="small muted">Descárgala cada mes y guárdala en tu PC, disco o Drive</span></div>
+  <div class="tarjeta-cuerpo" style="display:flex;gap:16px;flex-wrap:wrap">
+    <div style="flex:1;min-width:260px">
+      <a class="btn btn-primario" href="{{ url_for('configuracion.copia_excel') }}">{{ icono('descargar') }} Descargar en Excel</a>
+      <p class="small muted" style="margin:8px 0 0">Una hoja por módulo: clientes, directorio, servicios, tarifas, cotizaciones, DO, solicitudes de fondos, guías y correos. Para consultar o trabajar en Excel.</p>
+    </div>
+    <div style="flex:1;min-width:260px">
+      <a class="btn" href="{{ url_for('configuracion.copia_base') }}">{{ icono('descargar') }} Copia completa (base de datos)</a>
+      <p class="small muted" style="margin:8px 0 0">Archivo .db con toda la información tal cual está. Sirve para restaurar la app si algún día hiciera falta.</p>
+    </div>
+  </div>
+</div>
 {% endblock %}

@@ -699,12 +699,34 @@ class Operacion(db.Model):
     fecha_cierre = db.Column(db.Date, nullable=True)
     notas = db.Column(db.Text, default="")
     archivado_en = db.Column(db.DateTime, nullable=True)  # documentos descargados al PC y borrados del servidor
+    trm_utilidad = db.Column(db.Float, default=0)  # para sumar USD y COP en la rentabilidad
     creado = db.Column(db.DateTime, default=datetime.now)
 
     cliente = db.relationship("Cliente", back_populates="operaciones")
     archivos = db.relationship("ArchivoDO", back_populates="do", cascade="all, delete-orphan",
                                order_by="ArchivoDO.categoria, ArchivoDO.id")
     hitos = db.relationship("HitoDO", back_populates="do", cascade="all, delete-orphan")
+    movimientos = db.relationship("MovimientoDO", back_populates="do", cascade="all, delete-orphan",
+                                  order_by="desc(MovimientoDO.tipo), MovimientoDO.id")
+
+    def rentabilidad(self):
+        """{moneda: {ingresos, costos, utilidad, margen}} y, si hay TRM, el total en pesos."""
+        res = {}
+        for m in self.movimientos:
+            r = res.setdefault(m.moneda or "COP", {"ingresos": 0.0, "costos": 0.0})
+            r["ingresos" if m.tipo == "ingreso" else "costos"] += m.valor or 0
+        for r in res.values():
+            r["utilidad"] = round(r["ingresos"] - r["costos"], 2)
+            r["margen"] = round(r["utilidad"] / r["ingresos"] * 100, 1) if r["ingresos"] else None
+        total = None
+        if res and (len(res) == 1 and "COP" in res or self.trm_utilidad):
+            def a_cop(moneda, valor):
+                return valor if moneda == "COP" else valor * (self.trm_utilidad or 0)
+            ing = sum(a_cop(k, v["ingresos"]) for k, v in res.items())
+            cos = sum(a_cop(k, v["costos"]) for k, v in res.items())
+            total = {"ingresos": round(ing), "costos": round(cos), "utilidad": round(ing - cos),
+                     "margen": round((ing - cos) / ing * 100, 1) if ing else None}
+        return res, total
 
     @property
     def es_aereo(self):
@@ -1036,6 +1058,24 @@ HITOS_AEREO = [("booking", "Reserva confirmada", "Booking confirmed"),
                ("arribo", "Llegada a destino", "Arrived at destination"),
                ("aduana", "Trámite aduanero / levante", "Customs clearance"),
                ("entrega", "Entrega final", "Final delivery")]
+
+
+class MovimientoDO(db.Model):
+    """Ingreso (lo que se cobra al cliente) o costo (lo que se paga a proveedores) del DO."""
+    id = db.Column(db.Integer, primary_key=True)
+    do_id = db.Column(db.Integer, db.ForeignKey("operacion.id"), nullable=False)
+    tipo = db.Column(db.String(8), default="costo")  # ingreso | costo
+    concepto = db.Column(db.String(200), default="")
+    proveedor_id = db.Column(db.Integer, db.ForeignKey("proveedor.id"), nullable=True)
+    tercero = db.Column(db.String(160), default="")
+    moneda = db.Column(db.String(3), default="COP")
+    valor = db.Column(db.Float, default=0)
+    factura = db.Column(db.String(60), default="")
+    fecha = db.Column(db.Date, default=date.today)
+    liquidado = db.Column(db.Boolean, default=False)  # cobrado (ingreso) / pagado (costo)
+
+    do = db.relationship("Operacion", back_populates="movimientos")
+    proveedor = db.relationship("Proveedor")
 
 
 class HitoDO(db.Model):

@@ -15,7 +15,7 @@ from .. import db
 from ..models import (CATEGORIAS_DOCUMENTO, ESTADOS_DO, MODALIDADES, TIPOS_OPERACION, ArchivoDO, Cliente, Cotizacion,
                       Operacion, espacio_usado, numero_do)
 from ..services import carpeta
-from . import a_fecha, obtener
+from . import a_fecha, a_numero, obtener
 
 bp = Blueprint("operaciones", __name__, url_prefix="/do")
 
@@ -133,8 +133,11 @@ def editar(ident):
 
 @bp.route("/<int:ident>")
 def ver(ident):
+    from ..models import Proveedor
+
+    proveedores = Proveedor.query.filter_by(activo=True).order_by(Proveedor.tipo, Proveedor.nombre).all()
     return render_template("operaciones/ver.html", do=obtener(Operacion, ident), estados=ESTADOS_DO,
-                           categorias=CATEGORIAS_DOCUMENTO, espacio=_espacio())
+                           categorias=CATEGORIAS_DOCUMENTO, espacio=_espacio(), proveedores=proveedores)
 
 
 # ----------------------------------------------------------------- Seguimiento
@@ -167,6 +170,68 @@ def guardar_seguimiento(ident):
         borrador = servicio_correo.borrador_seguimiento(do)
         return redirect(url_for("correos.editar", ident=borrador.id))
     return redirect(url_for("operaciones.ver", ident=do.id) + "#seguimiento")
+
+
+# ----------------------------------------------------------------- Rentabilidad
+
+@bp.route("/<int:ident>/movimientos", methods=["POST"])
+def agregar_movimiento(ident):
+    from ..models import MovimientoDO, Proveedor
+
+    do = obtener(Operacion, ident)
+    valor = a_numero(request.form.get("valor"), 0)
+    concepto = request.form.get("concepto", "").strip()
+    if not concepto or not valor:
+        flash("Escribe el concepto y el valor.", "error")
+        return redirect(url_for("operaciones.ver", ident=do.id) + "#rentabilidad")
+    tipo = "ingreso" if request.form.get("tipo") == "ingreso" else "costo"
+    prov = db.session.get(Proveedor, request.form.get("proveedor_id", type=int) or 0) if tipo == "costo" else None
+    db.session.add(MovimientoDO(
+        do=do, tipo=tipo, concepto=concepto, proveedor_id=prov.id if prov else None,
+        tercero=prov.nombre if prov else (request.form.get("tercero", "").strip() or (do.cliente.razon_social if tipo == "ingreso" else "")),
+        moneda=request.form.get("moneda") if request.form.get("moneda") in ("USD", "COP", "EUR") else "COP",
+        valor=valor, factura=request.form.get("factura", "").strip(),
+        fecha=a_fecha(request.form.get("fecha")) or date.today()))
+    db.session.commit()
+    flash(f"{'Ingreso' if tipo == 'ingreso' else 'Costo'} agregado.", "ok")
+    return redirect(url_for("operaciones.ver", ident=do.id) + "#rentabilidad")
+
+
+@bp.route("/<int:ident>/movimientos/cotizacion", methods=["POST"])
+def ingresos_de_cotizacion(ident):
+    """Trae como ingresos los servicios de la cotización (sin IVA)."""
+    from ..models import MovimientoDO
+
+    do = obtener(Operacion, ident)
+    if not do.cotizacion:
+        abort(404)
+    for i in do.cotizacion.items:
+        db.session.add(MovimientoDO(do=do, tipo="ingreso", concepto=i.descripcion, tercero=do.cliente.razon_social,
+                                    moneda=do.cotizacion.moneda, valor=i.total, fecha=date.today()))
+    db.session.commit()
+    flash(f"Se agregaron {len(do.cotizacion.items)} ingresos de {do.cotizacion.numero}. Ajústalos si cambió algo.", "ok")
+    return redirect(url_for("operaciones.ver", ident=do.id) + "#rentabilidad")
+
+
+@bp.route("/<int:ident>/movimientos/<int:mid>/<accion>", methods=["POST"])
+def cambiar_movimiento(ident, mid, accion):
+    from ..models import MovimientoDO
+
+    m = MovimientoDO.query.filter_by(id=mid, do_id=ident).first_or_404()
+    if accion == "quitar":
+        db.session.delete(m)
+    elif accion == "liquidar":
+        m.liquidado = not m.liquidado
+    db.session.commit()
+    return redirect(url_for("operaciones.ver", ident=ident) + "#rentabilidad")
+
+
+@bp.route("/<int:ident>/trm", methods=["POST"])
+def guardar_trm(ident):
+    do = obtener(Operacion, ident)
+    do.trm_utilidad = a_numero(request.form.get("trm"), 0)
+    db.session.commit()
+    return redirect(url_for("operaciones.ver", ident=do.id) + "#rentabilidad")
 
 
 # ----------------------------------------------------------------- Carpeta digital

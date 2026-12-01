@@ -291,3 +291,12 @@ details.fusionar > summary::-webkit-details-marker { display: none; }
 .hitos input { height: 32px; font-size: 13px; }
 @media (max-width: 720px) { .hitos li { grid-template-columns: 18px 1fr; } .hitos li input { grid-column: 2; } }
 .recordatorios { margin-bottom: 18px; }
+
+/* Rentabilidad del DO */
+.rent-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; padding: 14px 18px; border-bottom: 1px solid var(--borde); }
+.rent-resumen strong { font-size: 16px; }
+.txt-ok { color: var(--ok); } .txt-error { color: var(--error); }
+.form-mov { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 18px; border-top: 1px solid var(--borde); }
+.form-mov input, .form-mov select { width: auto; height: 34px; font-size: 13px; }
+.form-mov input[name=concepto] { flex: 1; min-width: 180px; }
+@media (max-width: 720px) { .rent-resumen { grid-template-columns: 1fr 1fr; } }

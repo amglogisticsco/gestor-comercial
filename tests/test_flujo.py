@@ -786,3 +786,39 @@ def test_seguimiento_y_recordatorios(cliente_http):
     with c.app.app_context():
         assert db.session.get(Operacion, ident).estado == "en_proceso"
         assert Correo.query.filter_by(tipo="seguimiento").one().estado == "borrador"
+
+
+def test_rentabilidad_do(cliente_http):
+    from app.models import Operacion, Proveedor
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Liurisa")
+        nav = Proveedor(nombre="CMA CGM", tipo="Naviera")
+        db.session.add_all([cli, nav])
+        db.session.commit()
+        cot = Cotizacion(numero="COT-0003", cliente_id=cli.id, fecha=date.today(), estado="aprobada", moneda="USD")
+        db.session.add(cot)
+        db.session.flush()
+        from app.models import ItemCotizacion
+        db.session.add_all([ItemCotizacion(cotizacion_id=cot.id, descripcion="Flete marítimo", cantidad=1, precio=1450),
+                            ItemCotizacion(cotizacion_id=cot.id, descripcion="Handling", cantidad=1, precio=100)])
+        op = Operacion(numero="DO-2026-0003", cliente_id=cli.id, cotizacion_id=cot.id)
+        db.session.add(op)
+        db.session.commit()
+        ident, nav_id = op.id, nav.id
+    post(c, f"/do/{ident}/movimientos/cotizacion", {}, desde=f"/do/{ident}")
+    post(c, f"/do/{ident}/movimientos", {"tipo": "costo", "concepto": "Flete naviera", "proveedor_id": str(nav_id),
+                                          "moneda": "USD", "valor": "1.200", "factura": "F-1"}, desde=f"/do/{ident}")
+    post(c, f"/do/{ident}/movimientos", {"tipo": "costo", "concepto": "Transporte Bogotá-Cartagena", "moneda": "COP",
+                                          "valor": "800.000"}, desde=f"/do/{ident}")
+    with c.app.app_context():
+        res, total = db.session.get(Operacion, ident).rentabilidad()
+        assert res["USD"]["ingresos"] == 1550 and res["USD"]["utilidad"] == 350 and res["COP"]["costos"] == 800000
+        assert total is None  # dos monedas sin TRM
+    post(c, f"/do/{ident}/trm", {"trm": "4.000"}, desde=f"/do/{ident}")
+    with c.app.app_context():
+        _, total = db.session.get(Operacion, ident).rentabilidad()
+        assert total["utilidad"] == 350 * 4000 - 800000
+    assert "Utilidad total" in c.get(f"/do/{ident}").get_data(as_text=True)

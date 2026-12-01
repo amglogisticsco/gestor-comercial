@@ -93,6 +93,51 @@
       {% else %}<div class="vacio">Sin solicitudes de fondos para este DO.</div>{% endif %}
     </div>
 
+    {% set res, total = do.rentabilidad() %}
+    <div class="tarjeta" id="rentabilidad">
+      <div class="tarjeta-cab"><h2>Rentabilidad</h2>
+        {% if do.cotizacion and not do.movimientos|selectattr('tipo', 'equalto', 'ingreso')|list %}
+        <form class="en-linea" method="post" action="{{ url_for('operaciones.ingresos_de_cotizacion', ident=do.id) }}">{{ csrf() }}
+          <button class="btn btn-sm" type="submit">Traer ingresos de {{ do.cotizacion.numero }}</button></form>{% endif %}</div>
+      {% if res %}
+      <div class="rent-resumen">
+        {% for mon, r in res.items() %}
+        <div><div class="small muted">Ingresos {{ mon }}</div><strong class="num">{{ r.ingresos|moneda(mon) }}</strong></div>
+        <div><div class="small muted">Costos {{ mon }}</div><strong class="num">{{ r.costos|moneda(mon) }}</strong></div>
+        <div><div class="small muted">Utilidad {{ mon }}</div><strong class="num {{ 'txt-error' if r.utilidad < 0 else 'txt-ok' }}">{{ r.utilidad|moneda(mon) }}</strong>{% if r.margen is not none %} <span class="small muted">{{ r.margen|numero }} %</span>{% endif %}</div>
+        {% endfor %}
+        {% if res|length > 1 %}
+        <div style="grid-column:1/-1;border-top:1px solid var(--borde);padding-top:10px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <form method="post" action="{{ url_for('operaciones.guardar_trm', ident=do.id) }}" style="display:flex;gap:6px;align-items:center">{{ csrf() }}
+            <label class="small" style="margin:0">TRM para sumar</label><input type="text" name="trm" value="{{ do.trm_utilidad|crudo }}" style="width:110px;height:32px" inputmode="decimal">
+            <button class="btn btn-sm" type="submit">Aplicar</button></form>
+          {% if total %}<span>Utilidad total: <strong class="num {{ 'txt-error' if total.utilidad < 0 else 'txt-ok' }}">{{ total.utilidad|moneda('COP') }}</strong>{% if total.margen is not none %} <span class="small muted">({{ total.margen|numero }} %)</span>{% endif %}</span>{% endif %}
+        </div>{% endif %}
+      </div>
+      <div class="tabla-envoltura"><table class="tabla">
+        <thead><tr><th>Concepto</th><th>Tercero</th><th>Factura</th><th class="der">Valor</th><th>Estado</th><th></th></tr></thead>
+        <tbody>{% for m in do.movimientos %}
+          {% if loop.first or m.tipo != loop.previtem.tipo %}<tr><td colspan="6" style="background:#FAFBFC" class="small"><strong>{{ 'Ingresos (lo que cobras)' if m.tipo == 'ingreso' else 'Costos (lo que pagas)' }}</strong></td></tr>{% endif %}
+          <tr><td>{{ m.concepto }}<div class="small muted">{{ m.fecha|fecha }}</div></td><td class="small">{{ m.tercero or '—' }}</td><td class="small">{{ m.factura or '—' }}</td>
+            <td class="der num {{ 'txt-ok' if m.tipo == 'ingreso' }}">{{ ('' if m.tipo == 'ingreso' else '− ') }}{{ m.valor|moneda(m.moneda) }}</td>
+            <td><form class="en-linea" method="post" action="{{ url_for('operaciones.cambiar_movimiento', ident=do.id, mid=m.id, accion='liquidar') }}">{{ csrf() }}
+              <button class="badge {{ 'b-aprobada' if m.liquidado else 'b-pendiente' }}" type="submit" style="border:0;cursor:pointer" title="Cambiar">{{ ('Cobrado' if m.liquidado else 'Por cobrar') if m.tipo == 'ingreso' else ('Pagado' if m.liquidado else 'Por pagar') }}</button></form></td>
+            <td class="der"><form class="en-linea" method="post" action="{{ url_for('operaciones.cambiar_movimiento', ident=do.id, mid=m.id, accion='quitar') }}">{{ csrf() }}
+              <button class="btn-link small" type="submit" data-confirmar="¿Quitar «{{ m.concepto }}»?" style="color:var(--error)">×</button></form></td></tr>
+        {% endfor %}</tbody></table></div>
+      {% else %}<div class="vacio">Registra lo que cobras al cliente y lo que pagas a cada proveedor para ver la utilidad de este DO.</div>{% endif %}
+      <form method="post" action="{{ url_for('operaciones.agregar_movimiento', ident=do.id) }}" class="form-mov">{{ csrf() }}
+        <select name="tipo" id="mov-tipo"><option value="costo">Costo</option><option value="ingreso">Ingreso</option></select>
+        <input type="text" name="concepto" placeholder="Concepto (flete, transporte…)" required>
+        <select name="proveedor_id" id="mov-prov"><option value="">Proveedor…</option>
+          {% for tipo, grupo in proveedores|groupby('tipo') %}<optgroup label="{{ tipo }}">{% for p in grupo %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+        <select name="moneda" style="width:86px">{% for mon in ['COP', 'USD', 'EUR'] %}<option {{ 'selected' if mon == (do.cotizacion.moneda if do.cotizacion else 'COP') }}>{{ mon }}</option>{% endfor %}</select>
+        <input type="text" name="valor" placeholder="Valor" inputmode="decimal" required style="width:120px">
+        <input type="text" name="factura" placeholder="N.º factura" style="width:120px">
+        <button class="btn btn-primario" type="submit">{{ icono('mas') }} Agregar</button>
+      </form>
+    </div>
+
     <div class="tarjeta" id="documentos">
       <div class="tarjeta-cab"><h2>Documentos</h2>
         <a class="btn btn-sm" href="{{ url_for('operaciones.descargar_carpeta', ident=do.id) }}">{{ icono('descargar') }} Descargar carpeta (ZIP)</a></div>
@@ -144,6 +189,10 @@
 {% endblock %}
 {% block scripts %}
 <script>
+// En los ingresos no se elige proveedor (el tercero es el cliente)
+const movTipo = document.getElementById('mov-tipo'), movProv = document.getElementById('mov-prov');
+const ajustarMov = () => { movProv.style.display = movTipo.value === 'ingreso' ? 'none' : ''; };
+movTipo.addEventListener('change', ajustarMov); ajustarMov();
 document.getElementById('copiar-carpeta').addEventListener('click', e => {
   const texto = document.getElementById('nombre-carpeta').textContent, b = e.currentTarget, antes = b.innerHTML;
   const listo = () => { b.textContent = '✓ Copiado'; setTimeout(() => b.innerHTML = antes, 1600); };

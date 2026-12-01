@@ -36,11 +36,11 @@
       <div class="tarjeta-cuerpo"><div class="form-grid">
         <div class="c-12"><label>Aerolínea</label><select name="proveedor_id" required><option value="">Selecciona…</option>
           {% for a in aerolineas %}<option value="{{ a.id }}" {{ 'selected' if a.id == aerolinea }}>{{ a.nombre }}</option>{% endfor %}</select>
-          {% if not aerolineas %}<div class="ayuda">Crea la aerolínea en el <a href="{{ url_for('directorio.editar') }}">Directorio</a> (tipo «Aerolínea»).</div>{% endif %}</div>
-        <div class="c-8"><label>Primer número</label><input type="text" name="primero" placeholder="045-12345675"></div>
+          {% if not aerolineas %}<div class="ayuda">Aún no hay aerolíneas. <a href="{{ url_for('directorio.editar', tipo='Aerolínea') }}">Crear aerolínea</a> en el Directorio.</div>{% endif %}</div>
+        <div class="c-8"><label>Primer número</label><input type="text" name="primero" placeholder="Ej.: 134-50001232"></div>
         <div class="c-4"><label>Cantidad</label><input type="number" name="cantidad" value="10" min="1" max="500"></div>
         <div class="c-12 ayuda" style="margin-top:-4px">Se generan los siguientes con su dígito de control. Si la aerolínea tiene su prefijo en el Directorio, basta con los 8 dígitos.</div>
-        <div class="c-12"><label>O pega la lista <span class="opc">(uno por línea)</span></label><textarea name="lista" rows="4" placeholder="045-12345675&#10;045-12345686"></textarea></div>
+        <div class="c-12"><label>O pega la lista <span class="opc">(uno por línea)</span></label><textarea name="lista" rows="4" placeholder="Ej.:&#10;134-50001232&#10;134-50001243"></textarea></div>
       </div></div>
       <div class="pie-form"><button class="btn btn-primario" type="submit">Agregar</button></div>
     </form>

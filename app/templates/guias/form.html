@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono, csrf with context %}
+{% set aereo = d.es_aereo %}
+{% block titulo %}{{ ('Editar ' ~ d.numero) if d.id else tipos[d.tipo] }}{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div>
+  <div class="migas"><a href="{{ url_for('guias.lista', modo='aereo' if aereo else 'maritimo') }}">Guías y BL</a>{% if d.id %} / <a href="{{ url_for('guias.ver', ident=d.id) }}">{{ d.numero }}</a>{% endif %}</div>
+  <h1>{{ ('Editar ' ~ d.sigla ~ ' ' ~ d.numero) if d.id else 'Nueva ' ~ tipos[d.tipo][:1]|lower ~ tipos[d.tipo][1:] }}</h1>
+  {% if d.es_master %}<p>Consolidado: después de guardarla, agrégale las {{ 'guías hijas (HAWB)' if aereo else 'BL hijos (HBL)' }}.</p>{% endif %}
+</div></div>
+
+<form method="post" style="max-width:1100px">
+  {{ csrf() }}
+  <div class="tarjeta">
+    <div class="seccion-form"><h3>Documento</h3><div class="form-grid">
+      {% if d.es_hija %}
+      <div class="c-4"><label>{{ 'Guía master (MAWB)' if aereo else 'BL master (MBL)' }}</label>
+        <select name="master_id" required><option value="">Selecciona…</option>
+          {% for m in masters %}<option value="{{ m.id }}" {{ 'selected' if m.id == d.master_id }} data-master='{{ {"transportista_id": m.transportista_id or "", "transportista": m.transportista, "origen": m.origen, "origen_codigo": m.origen_codigo, "destino": m.destino, "destino_codigo": m.destino_codigo, "ruta": m.ruta, "primer_transportista": m.primer_transportista, "vuelo": m.vuelo, "vuelo2": m.vuelo2, "lugar_recibo": m.lugar_recibo, "lugar_entrega": m.lugar_entrega}|tojson|forceescape }}'>{{ m.numero }} · {{ m.transportista }}{% if m.vuelo %} · {{ m.vuelo }}{% endif %}</option>{% endfor %}
+        </select>{% if not masters %}<div class="ayuda">Primero crea la <a href="{{ url_for('guias.nueva', tipo='mawb' if aereo else 'mbl') }}">{{ 'MAWB' if aereo else 'MBL' }}</a>.</div>{% endif %}</div>
+      {% endif %}
+      <div class="c-4"><label>{{ 'Aerolínea' if aereo else 'Naviera' }}</label>
+        <select name="transportista_id" id="transportista"><option value="">{{ '— escribir abajo —' }}</option>
+          {% for t in transportistas %}<option value="{{ t.id }}" {{ 'selected' if t.id == d.transportista_id }}>{{ t.nombre }}{% if aereo and d.tipo in ('awb', 'mawb') %} · {{ stock.get(t.id, 0) }} números libres{% endif %}</option>{% endfor %}
+        </select>
+        <input type="text" name="transportista" value="{{ d.transportista or '' }}" placeholder="Nombre si no está en el directorio" style="margin-top:6px"></div>
+      <div class="c-4"><label>Número {{ d.sigla }}</label>
+        <input type="text" name="numero" value="{{ d.numero or '' }}" {% if d.tipo in ('awb', 'mawb') %}placeholder="Vacío = siguiente disponible"{% elif d.tipo in ('bl', 'mbl') %}placeholder="Número que da la naviera" required{% endif %}>
+        {% if d.tipo in ('awb', 'mawb') %}<div class="ayuda">Prefijo de la aerolínea + 8 dígitos. Se valida el dígito de control.</div>
+        {% elif d.es_hija %}<div class="ayuda">Consecutivo de AMG. Puedes cambiarlo.</div>{% endif %}</div>
+      <div class="c-4"><label>DO <span class="opc">(opcional)</span></label>
+        <select name="do_id"><option value="">Sin DO</option>
+          {% for o in operaciones %}<option value="{{ o.id }}" {{ 'selected' if o.id == d.do_id }}>{{ o.numero }} · {{ o.cliente.razon_social }}</option>{% endfor %}
+        </select></div>
+      <div class="c-2"><label>Fecha</label><input type="date" name="fecha" value="{{ d.fecha.isoformat() if d.fecha }}"></div>
+      <div class="c-2"><label>Lugar de emisión</label><input type="text" name="lugar_emision" value="{{ d.lugar_emision or '' }}"></div>
+      <div class="c-4"><label>Referencia <span class="opc">(opcional)</span></label><input type="text" name="referencia" value="{{ d.referencia or '' }}"></div>
+    </div></div>
+
+    <div class="seccion-form"><h3>Partes</h3><div class="form-grid">
+      <div class="c-6"><label>Embarcador / Shipper <span class="opc">(nombre y dirección)</span></label><textarea name="embarcador" rows="4">{{ d.embarcador or '' }}</textarea>
+        {% if aereo %}<input type="text" name="embarcador_cuenta" value="{{ d.embarcador_cuenta or '' }}" placeholder="Shipper's account number" style="margin-top:6px">{% endif %}</div>
+      <div class="c-6"><label>Consignatario / Consignee</label><textarea name="consignatario" rows="4">{{ d.consignatario or '' }}</textarea>
+        {% if aereo %}<input type="text" name="consignatario_cuenta" value="{{ d.consignatario_cuenta or '' }}" placeholder="Consignee's account number" style="margin-top:6px">{% endif %}</div>
+      {% if not aereo %}<div class="c-6"><label>Notificar a / Notify party</label><textarea name="notificar" rows="3">{{ d.notificar or '' }}</textarea></div>{% endif %}
+      <div class="c-6"><label>{{ 'Agente emisor (nombre y ciudad)' if aereo else 'Agente / Forwarding agent' }}</label><textarea name="agente" rows="{{ 3 if not aereo else 2 }}">{{ d.agente or '' }}</textarea></div>
+      {% if aereo %}
+      <div class="c-3"><label>Código IATA del agente</label><input type="text" name="agente_iata" value="{{ d.agente_iata or '' }}"></div>
+      <div class="c-3"><label>Account No.</label><input type="text" name="agente_cuenta" value="{{ d.agente_cuenta or '' }}"></div>
+      <div class="c-6"><label>Accounting information</label><input type="text" name="contabilidad" value="{{ d.contabilidad or '' }}"></div>
+      {% endif %}
+    </div></div>
+
+    <div class="seccion-form"><h3>Ruta</h3><div class="form-grid">
+      {% if aereo %}
+      <div class="c-4"><label>Aeropuerto de salida</label><input type="text" name="origen" value="{{ d.origen or '' }}" placeholder="BOGOTA EL DORADO"></div>
+      <div class="c-2"><label>Código</label><input type="text" name="origen_codigo" value="{{ d.origen_codigo or '' }}" placeholder="BOG" maxlength="5"></div>
+      <div class="c-4"><label>Aeropuerto de destino</label><input type="text" name="destino" value="{{ d.destino or '' }}" placeholder="PORT OF SPAIN"></div>
+      <div class="c-2"><label>Código</label><input type="text" name="destino_codigo" value="{{ d.destino_codigo or '' }}" placeholder="POS" maxlength="5"></div>
+      <div class="c-2"><label>Primer transportista</label><input type="text" name="primer_transportista" value="{{ d.primer_transportista or '' }}" placeholder="AV"></div>
+      <div class="c-4"><label>Ruta (to / by) <span class="opc">· escalas</span></label><input type="text" name="ruta" value="{{ d.ruta or '' }}" placeholder="MIA AV / POS AA"></div>
+      <div class="c-3"><label>Vuelo / fecha</label><input type="text" name="vuelo" value="{{ d.vuelo or '' }}" placeholder="AV 104 / 05 DEC"></div>
+      <div class="c-3"><label>Vuelo / fecha 2</label><input type="text" name="vuelo2" value="{{ d.vuelo2 or '' }}"></div>
+      {% else %}
+      <div class="c-4"><label>Buque / viaje</label><input type="text" name="vuelo" value="{{ d.vuelo or '' }}" placeholder="MSC ANNA / 245W"></div>
+      <div class="c-4"><label>Lugar de recibo <span class="opc">(place of receipt)</span></label><input type="text" name="lugar_recibo" value="{{ d.lugar_recibo or '' }}"></div>
+      <div class="c-4"><label>Lugar de entrega <span class="opc">(place of delivery)</span></label><input type="text" name="lugar_entrega" value="{{ d.lugar_entrega or '' }}"></div>
+      <div class="c-4"><label>Puerto de cargue (POL)</label><input type="text" name="origen" value="{{ d.origen or '' }}" placeholder="CARTAGENA, COLOMBIA"></div>
+      <div class="c-2"><label>Código</label><input type="text" name="origen_codigo" value="{{ d.origen_codigo or '' }}" placeholder="COCTG" maxlength="5"></div>
+      <div class="c-4"><label>Puerto de descargue (POD)</label><input type="text" name="destino" value="{{ d.destino or '' }}"></div>
+      <div class="c-2"><label>Código</label><input type="text" name="destino_codigo" value="{{ d.destino_codigo or '' }}" maxlength="5"></div>
+      {% endif %}
+    </div></div>
+
+    <div class="seccion-form"><h3>Carga</h3><div class="form-grid">
+      {% if not aereo %}
+      <div class="c-6"><label>Contenedores / precintos</label><textarea name="contenedores" rows="2" placeholder="MSCU1234567 / 40HC / SEAL 123456">{{ d.contenedores or '' }}</textarea></div>
+      <div class="c-6"><label>Marcas y números</label><textarea name="marcas" rows="2">{{ d.marcas or '' }}</textarea></div>
+      {% endif %}
+      <div class="c-2"><label>Piezas</label><input type="text" name="piezas" value="{{ d.piezas or '' }}" inputmode="numeric"></div>
+      <div class="c-2"><label>Peso bruto</label><input type="text" name="peso_bruto" value="{{ d.peso_bruto|crudo }}" inputmode="decimal"></div>
+      {% if aereo %}
+      <div class="c-1"><label>Unidad</label><select name="unidad_peso"><option value="K" {{ 'selected' if d.unidad_peso != 'L' }}>kg</option><option value="L" {{ 'selected' if d.unidad_peso == 'L' }}>lb</option></select></div>
+      <div class="c-1"><label>Clase</label><input type="text" name="clase_tarifa" value="{{ d.clase_tarifa or '' }}" maxlength="2" title="Rate class: M mínima, N normal, Q cantidad, C específica"></div>
+      <div class="c-2"><label>Peso cobrable</label><input type="text" name="peso_cobrable" value="{{ d.peso_cobrable|crudo }}" inputmode="decimal"></div>
+      <div class="c-2"><label>Tarifa / kg</label><input type="text" name="tarifa" value="{{ d.tarifa|crudo }}" inputmode="decimal"></div>
+      <div class="c-2"><label>Volumen m³</label><input type="text" name="volumen_m3" value="{{ d.volumen_m3|crudo }}" inputmode="decimal"></div>
+      {% else %}
+      <div class="c-2"><label>Volumen m³</label><input type="text" name="volumen_m3" value="{{ d.volumen_m3|crudo }}" inputmode="decimal"></div>
+      {% endif %}
+      <div class="c-12"><label>{{ 'Naturaleza y cantidad de la mercancía (incl. dimensiones o volumen)' if aereo else 'Descripción de la mercancía' }}</label><textarea name="descripcion" rows="3">{{ d.descripcion or '' }}</textarea></div>
+      <div class="c-12"><label>{{ 'Handling information' if aereo else 'Observaciones en el BL' }}</label><textarea name="manejo" rows="2">{{ d.manejo or '' }}</textarea></div>
+    </div></div>
+
+    <div class="seccion-form"><h3>Flete y valores</h3><div class="form-grid">
+      <div class="c-2"><label>Moneda</label><select name="moneda">{% for m in ['USD', 'COP', 'EUR'] %}<option {{ 'selected' if m == d.moneda }}>{{ m }}</option>{% endfor %}</select></div>
+      <div class="c-2"><label>Pago</label><select name="pago"><option value="PP" {{ 'selected' if d.pago != 'CC' }}>Prepaid (PP)</option><option value="CC" {{ 'selected' if d.pago == 'CC' }}>Collect (CC)</option></select></div>
+      {% if aereo %}
+      <div class="c-2"><label>Valor decl. transporte</label><input type="text" name="valor_transporte" value="{{ d.valor_transporte or '' }}"></div>
+      <div class="c-2"><label>Valor decl. aduana</label><input type="text" name="valor_aduana" value="{{ d.valor_aduana or '' }}"></div>
+      <div class="c-2"><label>Seguro</label><input type="text" name="seguro" value="{{ d.seguro or '' }}"></div>
+      <div class="c-6"><label>Otros cargos <span class="opc">(ej.: AWC 25,00 / MYC 120,00)</span></label><input type="text" name="otros_cargos" value="{{ d.otros_cargos or '' }}"></div>
+      <div class="c-2"><label>Cargo valoración</label><input type="text" name="cargo_valoracion" value="{{ d.cargo_valoracion|crudo }}" inputmode="decimal"></div>
+      <div class="c-2"><label>Impuesto</label><input type="text" name="impuesto" value="{{ d.impuesto|crudo }}" inputmode="decimal"></div>
+      <div class="c-2"><label>Otros cargos agente</label><input type="text" name="cargos_agente" value="{{ d.cargos_agente|crudo }}" inputmode="decimal"></div>
+      <div class="c-2"><label>Otros cargos transp.</label><input type="text" name="cargos_transportista" value="{{ d.cargos_transportista|crudo }}" inputmode="decimal"></div>
+      <div class="c-2"><label>Flete (peso × tarifa)</label><input type="text" id="flete-calc" disabled></div>
+      <div class="c-2"><label>Total</label><input type="text" id="total-calc" disabled></div>
+      {% else %}
+      <div class="c-2"><label>Originales</label><input type="number" name="originales" value="{{ d.originales or 3 }}" min="0" max="6"></div>
+      {% endif %}
+      <div class="c-12"><label>Notas internas</label><textarea name="notas" rows="2">{{ d.notas or '' }}</textarea></div>
+    </div></div>
+    <div class="pie-form"><a class="btn" href="{{ url_for('guias.ver', ident=d.id) if d.id else url_for('guias.lista', modo='aereo' if aereo else 'maritimo') }}">Cancelar</a>
+      <button class="btn btn-primario" type="submit">Guardar</button></div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+{% if d.es_hija %}
+<script>
+// La hija toma la aerolínea/naviera, la ruta y el vuelo de su master
+document.querySelector('[name=master_id]').addEventListener('change', e => {
+  const op = e.target.selectedOptions[0]; if (!op || !op.dataset.master) return;
+  const m = JSON.parse(op.dataset.master);
+  Object.entries(m).forEach(([k, val]) => { const el = document.querySelector('[name=' + k + ']'); if (el) el.value = val ?? ''; });
+});
+</script>
+{% endif %}
+{% if aereo %}
+<script>
+const $ = n => document.querySelector('[name=' + n + ']');
+function aNumero(v) {
+  v = String(v || '').trim().replace(/\s|\$/g, '');
+  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');
+  else if ((v.match(/\./g) || []).length > 1 || /^\d+\.\d{3}$/.test(v)) v = v.replace(/\./g, '');
+  const n = parseFloat(v); return isNaN(n) ? 0 : n;
+}
+const f2 = n => n.toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function calc() {
+  const flete = aNumero($('peso_cobrable').value) * aNumero($('tarifa').value);
+  const total = flete + ['cargo_valoracion', 'impuesto', 'cargos_agente', 'cargos_transportista'].reduce((s, k) => s + aNumero($(k).value), 0);
+  document.getElementById('flete-calc').value = f2(flete); document.getElementById('total-calc').value = f2(total);
+}
+// El peso cobrable arranca igual al peso bruto (o al volumétrico si lo escriben)
+$('peso_bruto').addEventListener('change', () => { if (!aNumero($('peso_cobrable').value)) $('peso_cobrable').value = $('peso_bruto').value; calc(); });
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', calc)); calc();
+</script>
+{% endif %}
+{% endblock %}

@@ -698,6 +698,7 @@ class Operacion(db.Model):
     cliente = db.relationship("Cliente", back_populates="operaciones")
     cotizacion = db.relationship("Cotizacion", back_populates="operaciones")
     anticipos = db.relationship("Anticipo", back_populates="do", order_by="desc(Anticipo.id)")
+    documentos = db.relationship("DocumentoTransporte", back_populates="do", order_by="DocumentoTransporte.id")
 
     @property
     def carpeta(self):
@@ -724,6 +725,191 @@ def numero_do():
 
 def numero_sf():
     return numero_continuo(Anticipo, "SF")
+
+
+# ---------------------------------------------------------------- Guías aéreas y BL
+TIPOS_DOCUMENTO = {
+    "awb": "Guía aérea directa (AWB)", "mawb": "Guía master (MAWB)", "hawb": "Guía hija (HAWB)",
+    "bl": "BL directo", "mbl": "BL master (MBL)", "hbl": "BL hijo (HBL)",
+}
+DOC_AEREOS = ("awb", "mawb", "hawb")
+DOC_MASTER = ("mawb", "mbl")
+DOC_HIJOS = {"hawb": "mawb", "hbl": "mbl"}  # hija → tipo de master
+ESTADOS_DOCUMENTO = {"borrador": "Borrador", "emitido": "Emitido", "anulado": "Anulado"}
+PREFIJO_HIJAS = {"hawb": "AMGA", "hbl": "AMGM"}
+
+
+def digito_awb(serial7):
+    """Dígito de control IATA: los 7 primeros dígitos del serial módulo 7."""
+    return int(serial7) % 7
+
+
+def normalizar_awb(texto):
+    """'045 1234 5675' / '04512345675' → ('045', '12345675') o None si no es válido."""
+    digitos = re.sub(r"\D", "", texto or "")
+    if len(digitos) != 11:
+        return None
+    prefijo, serial = digitos[:3], digitos[3:]
+    if digito_awb(serial[:7]) != int(serial[7]):
+        return None
+    return prefijo, serial
+
+
+class NumeroGuia(db.Model):
+    """Números de guía aérea que entrega cada aerolínea (stock)."""
+    id = db.Column(db.Integer, primary_key=True)
+    proveedor_id = db.Column(db.Integer, db.ForeignKey("proveedor.id"), nullable=False)
+    numero = db.Column(db.String(12), unique=True, nullable=False)  # 045-12345675
+    documento_id = db.Column(db.Integer, db.ForeignKey("documento_transporte.id"), nullable=True)
+    anulado = db.Column(db.Boolean, default=False)
+    creado = db.Column(db.DateTime, default=datetime.now)
+
+    aerolinea = db.relationship("Proveedor")
+    documento = db.relationship("DocumentoTransporte", foreign_keys=[documento_id])
+
+    @property
+    def estado(self):
+        return "anulado" if self.anulado else ("usado" if self.documento_id else "disponible")
+
+
+class DocumentoTransporte(db.Model):
+    """AWB / MAWB / HAWB y BL / MBL / HBL. Las hijas cuelgan de una master (consolidado)."""
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(5), nullable=False)
+    numero = db.Column(db.String(40), default="")
+    estado = db.Column(db.String(12), default="borrador")
+    master_id = db.Column(db.Integer, db.ForeignKey("documento_transporte.id"), nullable=True)
+    do_id = db.Column(db.Integer, db.ForeignKey("operacion.id"), nullable=True)
+    transportista_id = db.Column(db.Integer, db.ForeignKey("proveedor.id"), nullable=True)  # aerolínea / naviera
+    transportista = db.Column(db.String(120), default="")
+    fecha = db.Column(db.Date, default=date.today)
+    lugar_emision = db.Column(db.String(80), default="")
+    # Partes
+    embarcador = db.Column(db.Text, default="")  # nombre y dirección
+    embarcador_cuenta = db.Column(db.String(40), default="")
+    consignatario = db.Column(db.Text, default="")
+    consignatario_cuenta = db.Column(db.String(40), default="")
+    notificar = db.Column(db.Text, default="")  # notify party (BL)
+    agente = db.Column(db.Text, default="")  # agente emisor: nombre y ciudad
+    agente_iata = db.Column(db.String(20), default="")
+    agente_cuenta = db.Column(db.String(40), default="")
+    contabilidad = db.Column(db.Text, default="")  # accounting information
+    referencia = db.Column(db.String(60), default="")
+    # Ruta
+    origen = db.Column(db.String(120), default="")  # aeropuerto / puerto de salida
+    origen_codigo = db.Column(db.String(5), default="")  # BOG
+    destino = db.Column(db.String(120), default="")
+    destino_codigo = db.Column(db.String(5), default="")
+    ruta = db.Column(db.String(120), default="")  # to/by: "MIA AV / POS AV"
+    primer_transportista = db.Column(db.String(40), default="")
+    vuelo = db.Column(db.String(60), default="")  # vuelo/fecha o buque/viaje
+    vuelo2 = db.Column(db.String(60), default="")
+    lugar_recibo = db.Column(db.String(120), default="")  # BL: place of receipt
+    lugar_entrega = db.Column(db.String(120), default="")  # BL: place of delivery
+    # Valores
+    moneda = db.Column(db.String(3), default="USD")
+    pago = db.Column(db.String(2), default="PP")  # PP prepagado / CC al cobro
+    valor_transporte = db.Column(db.String(20), default="NVD")
+    valor_aduana = db.Column(db.String(20), default="NCV")
+    seguro = db.Column(db.String(20), default="XXX")
+    manejo = db.Column(db.Text, default="")  # handling information
+    # Carga
+    piezas = db.Column(db.Integer, default=0)
+    peso_bruto = db.Column(db.Float, default=0)
+    unidad_peso = db.Column(db.String(2), default="K")
+    clase_tarifa = db.Column(db.String(2), default="Q")
+    item_mercancia = db.Column(db.String(10), default="")
+    peso_cobrable = db.Column(db.Float, default=0)
+    tarifa = db.Column(db.Float, default=0)
+    volumen_m3 = db.Column(db.Float, default=0)
+    descripcion = db.Column(db.Text, default="")  # naturaleza y cantidad de la mercancía
+    marcas = db.Column(db.Text, default="")  # BL: marcas y números
+    contenedores = db.Column(db.Text, default="")  # BL: contenedor / precinto
+    otros_cargos = db.Column(db.Text, default="")  # "AWC 25,00 / MYC 120,00"
+    cargos_agente = db.Column(db.Float, default=0)
+    cargos_transportista = db.Column(db.Float, default=0)
+    cargo_valoracion = db.Column(db.Float, default=0)
+    impuesto = db.Column(db.Float, default=0)
+    originales = db.Column(db.Integer, default=3)  # BL
+    notas = db.Column(db.Text, default="")
+    creado = db.Column(db.DateTime, default=datetime.now)
+
+    master = db.relationship("DocumentoTransporte", remote_side=[id], back_populates="hijas")
+    hijas = db.relationship("DocumentoTransporte", back_populates="master", order_by="DocumentoTransporte.id")
+    do = db.relationship("Operacion", back_populates="documentos")
+    transportista_ref = db.relationship("Proveedor")
+
+    @property
+    def es_aereo(self):
+        return self.tipo in DOC_AEREOS
+
+    @property
+    def es_master(self):
+        return self.tipo in DOC_MASTER
+
+    @property
+    def es_hija(self):
+        return self.tipo in DOC_HIJOS
+
+    @property
+    def nombre_tipo(self):
+        return TIPOS_DOCUMENTO.get(self.tipo, self.tipo)
+
+    @property
+    def sigla(self):
+        return self.tipo.upper()
+
+    @property
+    def total_flete(self):
+        return round((self.peso_cobrable or 0) * (self.tarifa or 0), 2)
+
+    @property
+    def total_prepagado(self):
+        return self._total("PP")
+
+    @property
+    def total_cobro(self):
+        return self._total("CC")
+
+    def _total(self, pago):
+        if (self.pago or "PP") != pago:
+            return 0.0
+        return round(self.total_flete + (self.cargo_valoracion or 0) + (self.impuesto or 0)
+                     + (self.cargos_agente or 0) + (self.cargos_transportista or 0), 2)
+
+    # Totales de un consolidado (master): suma de sus hijas activas
+    @property
+    def hijas_activas(self):
+        return [h for h in self.hijas if h.estado != "anulado"]
+
+    @property
+    def total_piezas(self):
+        return sum(h.piezas or 0 for h in self.hijas_activas) if self.es_master else (self.piezas or 0)
+
+    @property
+    def total_peso(self):
+        return round(sum(h.peso_bruto or 0 for h in self.hijas_activas), 2) if self.es_master else (self.peso_bruto or 0)
+
+    @property
+    def total_volumen(self):
+        return round(sum(h.volumen_m3 or 0 for h in self.hijas_activas), 3) if self.es_master else (self.volumen_m3 or 0)
+
+    @property
+    def numero_awb(self):
+        """'045-12345675' → ('045', '1234 5675') para el encabezado IATA."""
+        partes = normalizar_awb(self.numero) if self.es_aereo and self.tipo != "hawb" else None
+        if not partes:
+            return ("", self.numero)
+        return partes[0], f"{partes[1][:4]} {partes[1][4:]}"
+
+
+def numero_hija(tipo):
+    """Consecutivo continuo AMG para guías hijas y BL hijos: AMGA-0001 / AMGM-0001."""
+    prefijo = PREFIJO_HIJAS[tipo]
+    numeros = [int(m.group(1)) for (valor,) in db.session.query(DocumentoTransporte.numero)
+               .filter(DocumentoTransporte.tipo == tipo)
+               if valor and (m := re.match(rf"^{prefijo}-(\d+)$", valor))]
+    return f"{prefijo}-{max([0, *numeros]) + 1:04d}"
 
 
 class Correo(db.Model):

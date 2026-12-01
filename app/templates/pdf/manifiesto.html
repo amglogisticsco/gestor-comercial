@@ -1,0 +1,35 @@
+{% extends "pdf/_base.html" %}
+{% block documento %}
+  <div class="tipo">Manifiesto de carga</div>
+  <div class="sub">Cargo manifest · {{ 'Aéreo' if d.es_aereo else 'Marítimo' }}</div>
+  <div class="numero">{{ d.sigla }} {{ d.numero }}</div>
+{% endblock %}
+{% block cuerpo %}
+{% set hija = 'HAWB' if d.es_aereo else 'HBL' %}
+<table class="ficha">
+  <tr><td class="k">{{ 'Aerolínea' if d.es_aereo else 'Naviera' }}</td><td class="v">{{ d.transportista }}</td><td class="k">Fecha</td><td class="v">{{ d.fecha|fecha_larga }}</td></tr>
+  <tr><td class="k">{{ 'Vuelo' if d.es_aereo else 'Buque / viaje' }}</td><td class="v">{{ d.vuelo }}{% if d.vuelo2 %} / {{ d.vuelo2 }}{% endif %}</td><td class="k">{{ hija }}</td><td class="v">{{ d.hijas_activas|length }}</td></tr>
+  <tr><td class="k">Origen</td><td class="v">{{ d.origen }} {% if d.origen_codigo %}({{ d.origen_codigo }}){% endif %}</td><td class="k">Destino</td><td class="v">{{ d.destino }} {% if d.destino_codigo %}({{ d.destino_codigo }}){% endif %}</td></tr>
+  <tr><td class="k">Consignatario master</td><td class="v" colspan="3">{{ (d.consignatario or '—')|replace('\n', ' · ') }}</td></tr>
+</table>
+<table class="items" style="font-size:7.6pt">
+  <thead><tr><th style="width:4%">#</th><th style="width:12%">{{ hija }}</th><th style="width:20%">Embarcador / Shipper</th><th style="width:20%">Consignatario / Consignee</th>
+    <th class="der" style="width:6%">Piezas</th><th class="der" style="width:9%">Peso kg</th><th class="der" style="width:7%">m³</th><th>Mercancía</th><th style="width:6%">Pago</th></tr></thead>
+  <tbody>
+  {% for h in d.hijas_activas %}
+    <tr><td>{{ loop.index }}</td><td><strong>{{ h.numero }}</strong>{% if h.do %}<div class="obs">{{ h.do.numero }}</div>{% endif %}</td>
+      <td>{{ (h.embarcador or '').split('\n')[0] }}<div class="obs">{{ (h.embarcador or '').split('\n')[1:3]|join(' · ') }}</div></td>
+      <td>{{ (h.consignatario or '').split('\n')[0] }}<div class="obs">{{ (h.consignatario or '').split('\n')[1:3]|join(' · ') }}</div></td>
+      <td class="der num">{{ h.piezas or 0 }}</td><td class="der num">{{ (h.peso_bruto or 0)|numero }}</td><td class="der num">{{ (h.volumen_m3 or 0)|numero }}</td>
+      <td>{{ h.descripcion }}</td><td>{{ 'PP' if h.pago == 'PP' else 'CC' }}</td></tr>
+  {% else %}
+    <tr><td colspan="9" style="text-align:center;color:#8A8C91">Sin {{ hija }} registradas.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="caja-total">
+  <div><div class="etq">Total consolidado</div><div style="font-size:8pt;opacity:.85">{{ d.hijas_activas|length }} {{ hija }}</div></div>
+  <div class="val num" style="font-size:12pt">{{ d.total_piezas }} piezas · {{ d.total_peso|numero }} kg{% if d.total_volumen %} · {{ d.total_volumen|numero }} m³{% endif %}</div>
+</div>
+<table class="firmas"><tr><td>Elaborado por:<span class="linea"></span></td><td>Recibido por:<span class="linea"></span></td></tr></table>
+{% endblock %}

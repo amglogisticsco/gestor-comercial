@@ -38,6 +38,28 @@
     {% if do.notas %}<h3 style="margin:16px 0 6px">Notas</h3><p style="margin:0">{{ do.notas|parrafos }}</p>{% endif %}
     </div></div>
 
+    {% set aereo = (do.modalidad or '')|lower in ('aéreo', 'aereo') %}
+    {% set maritimo = (do.modalidad or '')|lower in ('marítimo', 'maritimo', 'multimodal') %}
+    <div class="tarjeta">
+      <div class="tarjeta-cab"><h2>{{ 'Guías aéreas' if aereo else ('BL' if maritimo else 'Guías y BL') }}</h2>
+        <div class="acciones">
+          {% if not maritimo %}<a class="btn btn-sm" href="{{ url_for('guias.nueva', tipo='awb', do_id=do.id) }}">{{ icono('avion') }} Guía directa</a>
+          <a class="btn btn-sm" href="{{ url_for('guias.nueva', tipo='hawb', do_id=do.id) }}">{{ icono('avion') }} Guía hija</a>{% endif %}
+          {% if not aereo %}<a class="btn btn-sm" href="{{ url_for('guias.nueva', tipo='bl', do_id=do.id) }}">{{ icono('barco') }} BL directo</a>
+          <a class="btn btn-sm" href="{{ url_for('guias.nueva', tipo='hbl', do_id=do.id) }}">{{ icono('barco') }} BL hijo</a>{% endif %}
+        </div></div>
+      {% if do.documentos %}
+      <div class="tabla-envoltura"><table class="tabla">
+        <thead><tr><th>Número</th><th>Tipo</th><th>Transportista</th><th class="der">Piezas</th><th class="der">Peso kg</th><th>Estado</th></tr></thead>
+        <tbody>{% for g in do.documentos %}
+          <tr><td><a class="principal-celda" href="{{ url_for('guias.ver', ident=g.id) }}">{{ g.numero }}</a>{% if g.master %}<div class="small muted">{{ g.master.sigla }} {{ g.master.numero }}</div>{% endif %}</td>
+            <td class="small">{{ g.nombre_tipo }}</td><td class="small">{{ g.transportista or '—' }}</td>
+            <td class="der num">{{ g.total_piezas or '—' }}</td><td class="der num">{{ g.total_peso|numero if g.total_peso else '—' }}</td>
+            <td>{{ badge(g.estado, ESTADOS) }}</td></tr>
+        {% endfor %}</tbody></table></div>
+      {% else %}<div class="vacio">Sin {{ 'guías' if aereo else ('BL' if maritimo else 'guías ni BL') }}. {{ 'Directa: una guía de la aerolínea para este cliente. Hija: va dentro de un consolidado (master).' if not maritimo else 'Directo: BL de la naviera para este cliente. Hijo: va dentro de un consolidado (MBL).' }}</div>{% endif %}
+    </div>
+
     <div class="tarjeta">
       <div class="tarjeta-cab"><h2>Solicitudes de fondos</h2><a class="small" href="{{ url_for('anticipos.nuevo', do_id=do.id) }}">Nueva solicitud</a></div>
       {% if do.anticipos %}

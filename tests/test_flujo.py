@@ -605,3 +605,56 @@ def test_editar_cliente_no_lo_desactiva(cliente_http):
     c.post(f"/clientes/{ident}/editar", data=datos)
     with c.app.app_context():
         assert db.session.get(Cliente, ident).activo is False
+
+
+def test_guias_consolidado_y_manifiesto(cliente_http):
+    """Números de guía de la aerolínea, MAWB con HAWB del DO, PDF y manifiesto."""
+    from app.models import DocumentoTransporte, NumeroGuia, Operacion, Proveedor, normalizar_awb
+
+    assert normalizar_awb("045-12345675") == ("045", "12345675")
+    assert normalizar_awb("045-12345676") is None  # dígito de control errado
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        av = Proveedor(nombre="AVIANCA CARGO", tipo="Aerolínea")
+        cli = Cliente(razon_social="Liurisa", pais="Trinidad y Tobago", direccion="Port of Spain")
+        db.session.add_all([av, cli])
+        db.session.commit()
+        op = Operacion(numero="DO-2026-0001", cliente_id=cli.id, tipo_operacion="Exportación", modalidad="Aéreo",
+                       mercancia="Muebles")
+        db.session.add(op)
+        db.session.commit()
+        av_id, op_id = av.id, op.id
+    r = post(c, "/guias/numeros", {"proveedor_id": str(av_id), "primero": "045-12345675", "cantidad": "3"})
+    assert "3 números de guía agregados" in r.get_data(as_text=True)
+    # Master: toma el siguiente número disponible
+    r = post(c, "/guias/nueva?tipo=mawb", {"transportista_id": str(av_id), "numero": "", "origen_codigo": "bog",
+                                           "destino_codigo": "pos", "vuelo": "AV 104"}, desde="/guias/nueva?tipo=mawb")
+    assert "045-12345675" in r.get_data(as_text=True)
+    with c.app.app_context():
+        master = DocumentoTransporte.query.filter_by(tipo="mawb").one()
+        mid = master.id
+        assert master.origen_codigo == "BOG"
+        assert NumeroGuia.query.filter_by(numero="045-12345675").one().documento_id == mid
+    # Hija desde el DO
+    html = c.get(f"/guias/nueva?tipo=hawb&do_id={op_id}&master_id={mid}").get_data(as_text=True)
+    assert "AMGA-0001" in html and "LIURISA" in html
+    r = post(c, "/guias/nueva?tipo=hawb", {"master_id": str(mid), "numero": "AMGA-0001", "do_id": str(op_id),
+                                           "embarcador": "LIURISA", "piezas": "4", "peso_bruto": "120,5",
+                                           "descripcion": "MUEBLES"}, desde="/guias/nueva?tipo=hawb")
+    assert "AMGA-0001" in r.get_data(as_text=True)
+    with c.app.app_context():
+        m = db.session.get(DocumentoTransporte, mid)
+        assert m.total_piezas == 4 and m.total_peso == 120.5
+        assert db.session.get(Operacion, op_id).doc_transporte == "AMGA-0001"
+        hid = m.hijas[0].id
+    for url in [f"/guias/{mid}/pdf", f"/guias/{hid}/pdf?copia=0", f"/guias/{mid}/manifiesto.pdf"]:
+        r = c.get(url)
+        assert r.status_code == 200 and r.data[:4] == b"%PDF", url
+    assert c.get(f"/guias/{mid}/manifiesto.xlsx").data[:2] == b"PK"
+    for url in ["/guias/", "/guias/?modo=maritimo", "/guias/numeros", f"/guias/{mid}", f"/guias/{hid}/editar",
+                f"/do/{op_id}", "/guias/nueva?tipo=bl", "/guias/nueva?tipo=hbl"]:
+        assert c.get(url).status_code == 200, url
+    # BL directo sin número: error claro
+    r = post(c, "/guias/nueva?tipo=bl", {"numero": ""}, desde="/guias/nueva?tipo=bl")
+    assert "número del BL" in r.get_data(as_text=True)

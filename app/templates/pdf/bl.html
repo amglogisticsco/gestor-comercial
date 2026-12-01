@@ -1,0 +1,96 @@
+{# Conocimiento de embarque (BL / MBL / HBL) #}
+{% macro v(texto) -%}{{ (texto or '')|upper }}{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: letter; margin: 10mm 10mm 12mm;
+    @bottom-center { content: "{{ d.sigla }} {{ d.numero }} · Page " counter(page) " of " counter(pages); font: 6.5pt Helvetica, Arial, sans-serif; color: #666; } }
+  * { box-sizing: border-box; }
+  body { font-family: Helvetica, Arial, sans-serif; color: #111; margin: 0; font-size: 7pt; }
+  table.g { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.g td { border: .6pt solid #111; vertical-align: top; padding: 1.2mm 1.6mm; }
+  .et { font-size: 5.8pt; color: #333; display: block; text-transform: uppercase; letter-spacing: .02em; }
+  .dato { font-family: "Courier New", Courier, monospace; font-weight: 700; font-size: 8.4pt; line-height: 1.25; white-space: pre-line; margin-top: .6mm; }
+  .sin-borde-sup td { border-top: 0; }
+  .titulo { font-size: 15pt; font-weight: 700; letter-spacing: .04em; color: {{ empresa.color or '#373435' }}; }
+  .numero { display: inline-block; background: {{ empresa.color or '#373435' }}; color: #fff; font-weight: 700; font-size: 11pt; padding: 1.5mm 4mm; margin-top: 2mm; border-left: 4px solid {{ empresa.color_acento or '#ED3237' }}; }
+  .legal { font-size: 5.8pt; line-height: 1.3; text-align: justify; color: #333; }
+  .der { text-align: right; }
+</style>
+</head>
+<body>
+<table class="g">
+  <colgroup><col style="width:50%"><col style="width:50%"></colgroup>
+  <tr style="height:27mm">
+    <td><span class="et">Shipper / Exporter</span><div class="dato">{{ v(d.embarcador) }}</div></td>
+    <td rowspan="2">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4mm">
+        <div><div class="titulo">BILL OF LADING</div>
+          <div class="et" style="margin-top:1mm">{{ {'hbl': 'House Bill of Lading', 'mbl': 'Master Bill of Lading', 'bl': 'Bill of Lading for ocean transport'}[d.tipo] }}</div>
+          <div class="numero">{{ d.sigla }} N.º {{ d.numero }}</div></div>
+        {% if logo %}<img src="{{ logo }}" alt="" style="height:16mm">{% endif %}
+      </div>
+      <div style="margin-top:4mm"><span class="et">{{ 'Issued by (NVOCC / Forwarder)' if d.tipo == 'hbl' else 'Carrier' }}</span>
+        <div class="dato">{{ v(empresa.nombre if d.tipo == 'hbl' else d.transportista) }}{% if d.tipo == 'hbl' and d.master %}
+MBL {{ d.master.numero }} · {{ v(d.master.transportista) }}{% endif %}</div></div>
+      <div style="margin-top:3mm"><span class="et">Export references</span><div class="dato">{{ v(d.referencia) }}{% if d.do %}{{ ' · ' if d.referencia }}DO {{ d.do.numero }}{% endif %}</div></div>
+    </td>
+  </tr>
+  <tr style="height:27mm"><td><span class="et">Consignee</span><div class="dato">{{ v(d.consignatario) }}</div></td></tr>
+  <tr style="height:24mm">
+    <td><span class="et">Notify party</span><div class="dato">{{ v(d.notificar) or 'SAME AS CONSIGNEE' }}</div></td>
+    <td><span class="et">Forwarding agent</span><div class="dato">{{ v(d.agente) }}</div></td>
+  </tr>
+</table>
+<table class="g sin-borde-sup">
+  <colgroup><col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup>
+  <tr style="height:10mm">
+    <td><span class="et">Place of receipt</span><div class="dato">{{ v(d.lugar_recibo) }}</div></td>
+    <td><span class="et">Vessel / Voyage</span><div class="dato">{{ v(d.vuelo) }}</div></td>
+    <td><span class="et">Port of loading</span><div class="dato">{{ v(d.origen) }}</div></td>
+    <td><span class="et">Port of discharge</span><div class="dato">{{ v(d.destino) }}</div></td>
+  </tr>
+  <tr style="height:10mm">
+    <td><span class="et">Place of delivery</span><div class="dato">{{ v(d.lugar_entrega) }}</div></td>
+    <td><span class="et">Freight payable at</span><div class="dato">{{ 'ORIGIN · PREPAID' if d.pago == 'PP' else 'DESTINATION · COLLECT' }}</div></td>
+    <td><span class="et">Number of original B/L</span><div class="dato">{{ d.originales or 3 }} ({{ ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX'][d.originales or 3] }})</div></td>
+    <td><span class="et">Place and date of issue</span><div class="dato">{{ v(d.lugar_emision) }}{% if d.fecha %}, {{ d.fecha.strftime('%d %b %Y')|upper }}{% endif %}</div></td>
+  </tr>
+</table>
+<table class="g sin-borde-sup">
+  <colgroup><col style="width:24%"><col style="width:11%"><col style="width:41%"><col style="width:12%"><col style="width:12%"></colgroup>
+  <tr><td colspan="5" style="background:#EDEDED;text-align:center"><span class="et">Particulars furnished by shipper</span></td></tr>
+  <tr>
+    <td><span class="et">Marks and numbers / Container and seal</span></td><td><span class="et">No. of packages</span></td>
+    <td><span class="et">Description of packages and goods</span></td><td class="der"><span class="et">Gross weight (kg)</span></td><td class="der"><span class="et">Measurement (m³)</span></td>
+  </tr>
+  <tr style="height:92mm">
+    <td><div class="dato">{{ v(d.contenedores) }}{% if d.marcas %}
+
+{{ v(d.marcas) }}{% endif %}</div></td>
+    <td><div class="dato">{{ d.total_piezas or '' }}</div></td>
+    <td><div class="dato">{{ v(d.descripcion) }}{% if d.es_master and d.hijas_activas %}
+
+{{ d.hijas_activas|length }} HBL: {{ d.hijas_activas|map(attribute='numero')|join(', ') }}{% endif %}{% if d.manejo %}
+
+{{ v(d.manejo) }}{% endif %}</div></td>
+    <td class="der"><div class="dato">{{ d.total_peso|numero if d.total_peso }}</div></td>
+    <td class="der"><div class="dato">{{ d.total_volumen|numero if d.total_volumen }}</div></td>
+  </tr>
+  <tr><td colspan="2"><span class="et">Total packages</span><div class="dato">{{ d.total_piezas or '' }}</div></td>
+    <td><span class="et">Freight and charges</span><div class="dato">FREIGHT {{ 'PREPAID' if d.pago == 'PP' else 'COLLECT' }}</div></td>
+    <td class="der"><span class="et">Total weight</span><div class="dato">{{ d.total_peso|numero if d.total_peso }}</div></td>
+    <td class="der"><span class="et">Total m³</span><div class="dato">{{ d.total_volumen|numero if d.total_volumen }}</div></td></tr>
+</table>
+<table class="g sin-borde-sup">
+  <colgroup><col style="width:60%"><col style="width:40%"></colgroup>
+  <tr style="height:26mm">
+    <td><div class="legal">RECEIVED by the Carrier the goods as specified above in apparent good order and condition unless otherwise stated, to be transported to such place as agreed, authorized or permitted herein and subject to all the terms and conditions appearing on the front and reverse of this Bill of Lading, to which the Merchant agrees by accepting this Bill of Lading. One original Bill of Lading, duly endorsed, must be surrendered in exchange for the goods or delivery order. In witness whereof the number of original Bills of Lading stated above have been signed, one of which being accomplished the others to stand void.</div></td>
+    <td style="vertical-align:bottom"><div class="dato" style="text-align:center">{{ v(empresa.nombre) }}</div>
+      <div style="border-top:.6pt dotted #111;margin-top:9mm;text-align:center"><span class="et">Signed as {{ 'carrier' if d.tipo == 'hbl' else 'agent for the carrier' }}</span></div></td>
+  </tr>
+</table>
+</body>
+</html>

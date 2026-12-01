@@ -42,6 +42,8 @@ def eliminar_cliente(cliente):
     for correo in Correo.query.filter_by(cliente_id=cliente.id).all():
         db.session.delete(correo)
     for do in list(cliente.operaciones):
+        for g in do.documentos:  # las guías y BL se conservan sin DO
+            g.do_id = None
         db.session.delete(do)
     for tarifa in Tarifa.query.filter_by(cliente_id=cliente.id).all():
         # Otras cotizaciones que usaron esta tarifa especial conservan sus valores

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono, badge, csrf with context %}
+{% set aereo = d.es_aereo %}
+{% block titulo %}{{ d.sigla }} {{ d.numero }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div>
+    <div class="migas"><a href="{{ url_for('guias.lista', modo='aereo' if aereo else 'maritimo') }}">Guías y BL</a>{% if d.master %} / <a href="{{ url_for('guias.ver', ident=d.master.id) }}">{{ d.master.sigla }} {{ d.master.numero }}</a>{% endif %}</div>
+    <h1>{{ d.sigla }} {{ d.numero }} &nbsp;{{ badge(d.estado, ESTADOS) }}</h1>
+    <p>{{ d.nombre_tipo }}{% if d.transportista %} · {{ d.transportista }}{% endif %}{% if d.do %} · <a href="{{ url_for('operaciones.ver', ident=d.do.id) }}">{{ d.do.numero }}</a>{% endif %} · {{ d.fecha|fecha }}</p>
+  </div>
+  <div class="acciones">
+    <a class="btn" href="{{ url_for('guias.editar', ident=d.id) }}">{{ icono('editar') }} Editar</a>
+    {% if d.es_master %}
+    <a class="btn" href="{{ url_for('guias.manifiesto_excel', ident=d.id) }}">{{ icono('descargar') }} Manifiesto Excel</a>
+    <a class="btn" href="{{ url_for('guias.manifiesto_pdf', ident=d.id) }}" target="_blank">{{ icono('pdf') }} Manifiesto PDF</a>
+    {% endif %}
+    <a class="btn btn-primario" href="{{ url_for('guias.ver_pdf', ident=d.id) }}" target="_blank">{{ icono('pdf') }} {{ 'Guía PDF' if aereo else 'BL PDF' }}</a>
+  </div>
+</div>
+
+<div class="rejilla-3-1">
+  <div>
+    {% if d.es_master %}
+    <div class="tarjeta">
+      <div class="tarjeta-cab"><h2>{{ 'Guías hijas (HAWB)' if aereo else 'BL hijos (HBL)' }}</h2>
+        <a class="btn btn-sm btn-primario" href="{{ url_for('guias.nueva', tipo='hawb' if aereo else 'hbl', master_id=d.id) }}">{{ icono('mas') }} Agregar {{ 'guía hija' if aereo else 'BL hijo' }}</a></div>
+      {% if d.hijas %}
+      <div class="tabla-envoltura"><table class="tabla">
+        <thead><tr><th>Número</th><th>DO</th><th>Embarcador</th><th>Consignatario</th><th class="der">Piezas</th><th class="der">Peso kg</th><th>Estado</th></tr></thead>
+        <tbody>{% for h in d.hijas %}
+          <tr><td><a class="principal-celda" href="{{ url_for('guias.ver', ident=h.id) }}">{{ h.numero }}</a></td>
+            <td class="small" style="white-space:nowrap">{% if h.do %}<a href="{{ url_for('operaciones.ver', ident=h.do.id) }}">{{ h.do.numero }}</a>{% else %}—{% endif %}</td>
+            <td class="small">{{ (h.embarcador or '—').split('\n')[0] }}</td><td class="small">{{ (h.consignatario or '—').split('\n')[0] }}</td>
+            <td class="der num">{{ h.piezas or 0 }}</td><td class="der num">{{ (h.peso_bruto or 0)|numero }}</td><td>{{ badge(h.estado, ESTADOS) }}</td></tr>
+        {% endfor %}</tbody>
+        <tfoot><tr><td colspan="4" class="der"><strong>Total consolidado ({{ d.hijas_activas|length }})</strong></td>
+          <td class="der num"><strong>{{ d.total_piezas }}</strong></td><td class="der num"><strong>{{ d.total_peso|numero }}</strong></td><td></td></tr></tfoot>
+      </table></div>
+      {% else %}<div class="vacio">Sin {{ 'guías hijas' if aereo else 'BL hijos' }}. Agrégalas para armar el manifiesto.</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="tarjeta"><div class="tarjeta-cab"><h2>Partes</h2></div><div class="tarjeta-cuerpo">
+      <div class="form-grid">
+        <div class="c-6"><div class="small muted">Embarcador / Shipper</div><div style="white-space:pre-line">{{ d.embarcador or '—' }}</div></div>
+        <div class="c-6"><div class="small muted">Consignatario / Consignee</div><div style="white-space:pre-line">{{ d.consignatario or '—' }}</div></div>
+        {% if d.notificar %}<div class="c-6"><div class="small muted">Notify</div><div style="white-space:pre-line">{{ d.notificar }}</div></div>{% endif %}
+        <div class="c-6"><div class="small muted">Agente</div><div style="white-space:pre-line">{{ d.agente or '—' }}</div></div>
+      </div>
+    </div></div>
+
+    <div class="tarjeta"><div class="tarjeta-cab"><h2>Carga</h2></div><div class="tarjeta-cuerpo"><dl class="datos">
+      <dt>Piezas</dt><dd>{{ d.total_piezas or '—' }}</dd>
+      <dt>Peso bruto</dt><dd>{{ d.total_peso|numero }} {{ 'lb' if d.unidad_peso == 'L' else 'kg' }}</dd>
+      {% if aereo and not d.es_master %}<dt>Peso cobrable</dt><dd>{{ (d.peso_cobrable or 0)|numero }} · tarifa {{ (d.tarifa or 0)|numero }} · clase {{ d.clase_tarifa }}</dd>{% endif %}
+      {% if d.total_volumen %}<dt>Volumen</dt><dd>{{ d.total_volumen|numero }} m³</dd>{% endif %}
+      {% if d.contenedores %}<dt>Contenedores</dt><dd style="white-space:pre-line">{{ d.contenedores }}</dd>{% endif %}
+      <dt>Mercancía</dt><dd style="white-space:pre-line">{{ d.descripcion or '—' }}</dd>
+      {% if d.manejo %}<dt>{{ 'Handling' if aereo else 'Observaciones' }}</dt><dd style="white-space:pre-line">{{ d.manejo }}</dd>{% endif %}
+      {% if aereo and not d.es_master %}<dt>Total flete</dt><dd>{{ (d.total_prepagado or d.total_cobro)|moneda(d.moneda) }} · {{ 'Prepaid' if d.pago == 'PP' else 'Collect' }}</dd>{% endif %}
+    </dl></div></div>
+  </div>
+
+  <div>
+    <div class="tarjeta"><div class="tarjeta-cab"><h2>Ruta</h2></div><div class="tarjeta-cuerpo"><dl class="datos">
+      <dt>{{ 'Salida' if aereo else 'POL' }}</dt><dd>{% if d.origen %}{{ d.origen }}{% if d.origen_codigo %} ({{ d.origen_codigo }}){% endif %}{% else %}{{ d.origen_codigo or '—' }}{% endif %}</dd>
+      <dt>{{ 'Destino' if aereo else 'POD' }}</dt><dd>{% if d.destino %}{{ d.destino }}{% if d.destino_codigo %} ({{ d.destino_codigo }}){% endif %}{% else %}{{ d.destino_codigo or '—' }}{% endif %}</dd>
+      {% if d.ruta %}<dt>Ruta</dt><dd>{{ d.ruta }}</dd>{% endif %}
+      {% if d.vuelo %}<dt>{{ 'Vuelo' if aereo else 'Buque' }}</dt><dd>{{ d.vuelo }}{% if d.vuelo2 %} / {{ d.vuelo2 }}{% endif %}</dd>{% endif %}
+    </dl></div></div>
+    <div class="tarjeta"><div class="tarjeta-cab"><h2>Estado</h2></div><div class="tarjeta-cuerpo">
+      <form method="post" action="{{ url_for('guias.cambiar_estado', ident=d.id) }}" style="display:flex;gap:8px">{{ csrf() }}
+        <select name="estado">{% for k, v in estados.items() %}<option value="{{ k }}" {{ 'selected' if k == d.estado }}>{{ v }}</option>{% endfor %}</select>
+        <button class="btn" type="submit" data-confirmar="Si la anulas, el número de guía no se vuelve a usar. ¿Continuar?">Actualizar</button></form>
+      {% if aereo %}<div class="small muted" style="margin-top:10px">PDF de una sola copia:
+        {% for c in ['Orig. 3', 'Copia 6', 'Orig. 1', 'Orig. 2', 'Copia 4', 'Copia 5'] %}<a href="{{ url_for('guias.ver_pdf', ident=d.id, copia=loop.index0) }}" target="_blank">{{ c }}</a>{{ ' · ' if not loop.last }}{% endfor %}
+        <br><a href="{{ url_for('guias.ver_pdf', ident=d.id, reverso=0) }}" target="_blank">6 copias sin reverso</a></div>{% endif %}
+    </div></div>
+    {% if current_user.es_admin %}
+    <div class="acciones" style="margin-top:14px;justify-content:flex-end">
+      <form class="en-linea" method="post" action="{{ url_for('guias.eliminar', ident=d.id) }}">{{ csrf() }}<input type="hidden" name="confirmar" value="">
+        <button class="btn btn-sm btn-peligro" type="submit" data-escribir="Se eliminará {{ d.sigla }} {{ d.numero }}. El número de guía queda disponible otra vez. Si ya se usó, es mejor marcarla como «Anulado».">Eliminar</button></form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

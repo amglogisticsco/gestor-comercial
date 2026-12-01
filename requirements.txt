@@ -6,3 +6,4 @@ apscheduler==3.11.*
 python-dotenv==1.*
 tzdata
 gunicorn==23.*
+openpyxl==3.1.*

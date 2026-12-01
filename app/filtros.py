@@ -73,5 +73,5 @@ def registrar(app):
     )
     from .models import ESTADOS_ANTICIPO, ESTADOS_COTIZACION, ESTADOS_DO, TRATAMIENTOS
 
-    estados = {**ESTADOS_COTIZACION, **ESTADOS_ANTICIPO, **ESTADOS_DO, "enviado": "Enviado", "error": "Error"}
+    estados = {**ESTADOS_COTIZACION, **ESTADOS_ANTICIPO, **ESTADOS_DO, "emitido": "Emitido", "enviado": "Enviado", "error": "Error"}
     app.jinja_env.globals.update(hoy=date.today, ahora=datetime.now, ESTADOS=estados, tratamientos=TRATAMIENTOS)

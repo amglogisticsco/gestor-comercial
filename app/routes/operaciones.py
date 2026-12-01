@@ -145,6 +145,8 @@ def eliminar(ident):
     numero = do.numero
     for a in do.anticipos:
         a.do_id = None
+    for g in do.documentos:  # las guías y BL se conservan
+        g.do_id = None
     db.session.delete(do)
     db.session.commit()
     flash(f"{numero} eliminado. Ojo: ese número no se vuelve a usar si ya hay DO posteriores.", "ok")

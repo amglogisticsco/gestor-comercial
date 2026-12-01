@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono, csrf with context %}
+{% block titulo %}Números de guía{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div>
+  <div class="migas"><a href="{{ url_for('guias.lista') }}">Guías y BL</a></div>
+  <h1>Números de guía</h1><p>Los números que te asigna cada aerolínea. Al crear una guía se toma el siguiente disponible.</p>
+</div></div>
+<div class="rejilla-3-1">
+  <div>
+    <div class="tarjeta">
+      <div class="tarjeta-cab"><h2>Registrados</h2>
+        <form method="get" style="display:flex;gap:8px"><select name="aerolinea" onchange="this.form.submit()" style="width:auto"><option value="">Todas las aerolíneas</option>
+          {% for a in aerolineas %}<option value="{{ a.id }}" {{ 'selected' if a.id == aerolinea }}>{{ a.nombre }}</option>{% endfor %}</select></form></div>
+      {% if resumen %}
+      <ul class="lista-simple">{% for a, r in resumen.items() %}
+        <li><strong>{{ a.nombre }}</strong><span class="small"><span class="badge b-aprobada">{{ r.disponible }} disponibles</span> <span class="muted">· {{ r.usado }} usados{% if r.anulado %} · {{ r.anulado }} anulados{% endif %}</span></span></li>
+      {% endfor %}</ul>
+      {% endif %}
+      {% if registros %}
+      <div class="tabla-envoltura"><table class="tabla">
+        <thead><tr><th>Número</th><th>Aerolínea</th><th>Estado</th><th></th></tr></thead>
+        <tbody>{% for n in registros %}
+          <tr><td class="num"><strong>{{ n.numero }}</strong></td><td class="small">{{ n.aerolinea.nombre }}</td>
+            <td>{% if n.documento %}<a href="{{ url_for('guias.ver', ident=n.documento.id) }}"><span class="badge b-enviada">Usado · {{ n.documento.sigla }}</span></a>
+                {% elif n.anulado %}<span class="badge b-anulada">Anulado</span>{% else %}<span class="badge b-aprobada">Disponible</span>{% endif %}</td>
+            <td class="der">{% if not n.documento %}<form class="en-linea" method="post" action="{{ url_for('guias.anular_numero', ident=n.id) }}">{{ csrf() }}
+              <button class="btn-link small" type="submit">{{ 'Recuperar' if n.anulado else 'Anular' }}</button></form>{% endif %}</td></tr>
+        {% endfor %}</tbody></table></div>
+      {% else %}<div class="vacio">No hay números registrados.</div>{% endif %}
+    </div>
+  </div>
+  <div>
+    <form method="post" class="tarjeta">{{ csrf() }}
+      <div class="tarjeta-cab"><h2>Agregar números</h2></div>
+      <div class="tarjeta-cuerpo"><div class="form-grid">
+        <div class="c-12"><label>Aerolínea</label><select name="proveedor_id" required><option value="">Selecciona…</option>
+          {% for a in aerolineas %}<option value="{{ a.id }}" {{ 'selected' if a.id == aerolinea }}>{{ a.nombre }}</option>{% endfor %}</select>
+          {% if not aerolineas %}<div class="ayuda">Crea la aerolínea en el <a href="{{ url_for('directorio.editar') }}">Directorio</a> (tipo «Aerolínea»).</div>{% endif %}</div>
+        <div class="c-8"><label>Primer número</label><input type="text" name="primero" placeholder="045-12345675"></div>
+        <div class="c-4"><label>Cantidad</label><input type="number" name="cantidad" value="10" min="1" max="500"></div>
+        <div class="c-12 ayuda" style="margin-top:-4px">Se generan los siguientes con su dígito de control.</div>
+        <div class="c-12"><label>O pega la lista <span class="opc">(uno por línea)</span></label><textarea name="lista" rows="4" placeholder="045-12345675&#10;045-12345686"></textarea></div>
+      </div></div>
+      <div class="pie-form"><button class="btn btn-primario" type="submit">Agregar</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

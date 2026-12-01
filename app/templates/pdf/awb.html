@@ -1,0 +1,178 @@
+{# Guía aérea con la disposición estándar IATA (AWB / MAWB / HAWB), 6 copias y condiciones al reverso #}
+{% set pref, serial = d.numero_awb %}
+{% set num_cab = (pref ~ '-' ~ serial|replace(' ', '')) if pref else d.numero %}
+{% set es_hija = d.tipo == 'hawb' %}
+{% set flete = d.total_flete %}
+{% macro v(texto) -%}{{ (texto or '')|upper }}{%- endmacro %}
+{% macro monto(valor) -%}{% if valor %}{{ '{:,.2f}'.format(valor) }}{% endif %}{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: letter; margin: 9mm 9mm 8mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Helvetica, Arial, sans-serif; color: #111; margin: 0; font-size: 7pt; }
+  .hoja { position: relative; page-break-after: always; }
+  .hoja:last-child { page-break-after: auto; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; font-size: 11pt; font-weight: 700; height: 6mm; padding: 0 2mm; }
+  table.g { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.g td { border: .6pt solid #111; vertical-align: top; padding: .8mm 1.2mm; overflow: hidden; }
+  .et { font-size: 5.6pt; color: #333; line-height: 1.15; display: block; }
+  .et-c { font-size: 5.6pt; color: #333; text-align: center; display: block; line-height: 1.15; }
+  .dato { font-family: "Courier New", Courier, monospace; font-weight: 700; font-size: 8.2pt; line-height: 1.22; white-space: pre-line; margin-top: .6mm; }
+  .dato-c { text-align: center; }
+  .gris { background: #9A9A9A; }
+  .gris-c { background: #D6D6D6; }
+  .legal { font-size: 5.6pt; line-height: 1.25; text-align: justify; }
+  .airline { font-size: 13pt; font-weight: 700; letter-spacing: .02em; }
+  .copia { text-align: center; font-size: 10pt; margin-top: 2mm; letter-spacing: .03em; }
+  .sin-borde-sup td { border-top: 0; }
+  .logo-agente { height: 9mm; float: right; margin: -.5mm 0 0 2mm; }
+  /* Reverso */
+  .reverso { columns: 2; column-gap: 6mm; font-size: 5.4pt; line-height: 1.22; text-align: justify; white-space: pre-line; }
+</style>
+</head>
+<body>
+{% for copia in copias %}
+<div class="hoja">
+  <div class="top"><span>{{ pref }}&nbsp;&nbsp;{{ d.origen_codigo or '' }}&nbsp;&nbsp;{{ serial }}</span><span>{{ num_cab }}</span></div>
+  <table class="g">
+    <colgroup><col style="width:27%"><col style="width:23%"><col style="width:50%"></colgroup>
+    <tr style="height:19mm">
+      <td><span class="et">Shipper's Name and Address</span><div class="dato">{{ v(d.embarcador) }}</div></td>
+      <td><span class="et-c">Shipper's Account Number</span><div class="dato dato-c">{{ v(d.embarcador_cuenta) }}</div></td>
+      <td rowspan="1">
+        <span class="et">Not negotiable</span>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:.5mm">
+          <div><div style="font-size:9pt;font-weight:700">Air Waybill</div><span class="et">{{ 'House Air Waybill · issued by the consolidator' if es_hija else 'Air Consignment note' }}</span></div>
+          <div style="text-align:right"><span class="et">{{ 'ISSUED BY (CONSOLIDATOR)' if es_hija else 'ISSUED BY' }}</span>
+            <div class="airline">{{ v(empresa.nombre if es_hija else d.transportista) }}</div>
+            {% if es_hija and d.master %}<span class="et">MAWB {{ d.master.numero }} · {{ v(d.master.transportista) }}</span>{% endif %}</div>
+        </div>
+        <div class="et" style="border-top:.6pt solid #111;margin:2.2mm -1.3mm 0;padding:.8mm 1.3mm 0">Copies 1, 2 and 3 of this Air Waybill are originals and have the same validity</div>
+      </td>
+    </tr>
+    <tr style="height:19mm">
+      <td><span class="et">Consignee's Name and Address</span><div class="dato">{{ v(d.consignatario) }}</div></td>
+      <td class="gris-c"><span class="et-c">Consignee's Account Number</span><div class="dato dato-c">{{ v(d.consignatario_cuenta) }}</div></td>
+      <td><div class="legal">It is agreed that the goods described herein are accepted in apparent good order and condition (except as noted) for carriage SUBJECT TO THE CONDITIONS OF CONTRACT ON THE REVERSE HEREOF. ALL GOODS MAY BE CARRIED BY ANY OTHER MEANS INCLUDING ROAD OR ANY OTHER CARRIER UNLESS SPECIFIC CONTRARY INSTRUCTIONS ARE GIVEN HEREON BY THE SHIPPER, AND SHIPPER AGREES THAT THE SHIPMENT MAY BE CARRIED VIA INTERMEDIATE STOPPING PLACES WHICH THE CARRIER DEEMS APPROPRIATE. THE SHIPPER'S ATTENTION IS DRAWN TO THE NOTICE CONCERNING CARRIER'S LIMITATION OF LIABILITY. Shipper may increase such limitation of liability by declaring a higher value for carriage and paying a supplemental charge if required.</div></td>
+    </tr>
+    <tr style="height:13mm">
+      <td colspan="2"><span class="et">Issuing Carrier's Agent Name and City</span>{% if logo %}<img class="logo-agente" src="{{ logo }}" alt="">{% endif %}<div class="dato">{{ v(d.agente) }}</div></td>
+      <td rowspan="2"><span class="et">Accounting Information</span><div class="dato">{{ v(d.contabilidad) }}{% if d.do %}
+DO {{ d.do.numero }}{% endif %}</div></td>
+    </tr>
+    <tr style="height:7.5mm">
+      <td><span class="et">Agent's IATA Code</span><div class="dato">{{ v(d.agente_iata) }}</div></td>
+      <td><span class="et">Account No.</span><div class="dato">{{ v(d.agente_cuenta) }}</div></td>
+    </tr>
+  </table>
+  <table class="g sin-borde-sup">
+    <colgroup><col style="width:50%"><col style="width:20%"><col style="width:30%"></colgroup>
+    <tr style="height:7.5mm">
+      <td><span class="et">Airport of Departure (Addr. of First Carrier) and Requested Routing</span><div class="dato">{{ v(d.origen) }}{% if d.origen_codigo %} ({{ v(d.origen_codigo) }}){% endif %}</div></td>
+      <td><span class="et-c">Reference Number</span><div class="dato dato-c">{{ v(d.referencia) }}</div></td>
+      <td><span class="et-c">Optional Shipping Information</span></td>
+    </tr>
+  </table>
+  {% set tramos = (d.ruta or '').split('/') %}
+  {% macro tramo(i, parte) -%}{% set t = (tramos[i] if tramos|length > i else '')|trim %}{% set p = t.split(' ') %}{{ v(p[0] if parte == 0 else (p[1:]|join(' '))) }}{%- endmacro %}
+  <table class="g sin-borde-sup">
+    <colgroup><col style="width:4.5%"><col style="width:15%"><col style="width:5.5%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:5%">
+      <col style="width:5%"><col style="width:4%"><col style="width:3.5%"><col style="width:3.5%"><col style="width:4%"><col style="width:3.5%"><col style="width:11%"><col style="width:11%"></colgroup>
+    <tr style="height:9mm">
+      <td class="gris-c"><span class="et">to</span><div class="dato">{{ v(d.destino_codigo if not d.ruta else tramo(0, 0)) }}</div></td>
+      <td colspan="2"><span class="et">By First Carrier &nbsp;·&nbsp; Routing and Destination</span><div class="dato">{{ v(d.primer_transportista or d.transportista) }}</div></td>
+      <td><span class="et">to</span><div class="dato">{{ tramo(1, 0) }}</div></td>
+      <td><span class="et">by</span><div class="dato">{{ tramo(1, 1) }}</div></td>
+      <td><span class="et">to</span><div class="dato">{{ tramo(2, 0) }}</div></td>
+      <td><span class="et">by</span><div class="dato">{{ tramo(2, 1) }}</div></td>
+      <td><span class="et-c">Currency</span><div class="dato dato-c">{{ d.moneda }}</div></td>
+      <td><span class="et-c">CHGS Code</span><div class="dato dato-c">{{ d.pago }}</div></td>
+      <td><span class="et-c">WT/VAL PP</span><div class="dato dato-c">{{ 'X' if d.pago == 'PP' }}</div></td>
+      <td><span class="et-c">CC</span><div class="dato dato-c">{{ 'X' if d.pago == 'CC' }}</div></td>
+      <td><span class="et-c">OTHER PP</span><div class="dato dato-c">{{ 'X' if d.pago == 'PP' }}</div></td>
+      <td><span class="et-c">CC</span><div class="dato dato-c">{{ 'X' if d.pago == 'CC' }}</div></td>
+      <td><span class="et-c">Declared Value for Carriage</span><div class="dato dato-c" style="font-size:10pt">{{ v(d.valor_transporte) }}</div></td>
+      <td><span class="et-c">Declared Value for Customs</span><div class="dato dato-c" style="font-size:10pt">{{ v(d.valor_aduana) }}</div></td>
+    </tr>
+  </table>
+  <table class="g sin-borde-sup">
+    <colgroup><col style="width:22.5%"><col style="width:13.5%"><col style="width:14%"><col style="width:12%"><col style="width:38%"></colgroup>
+    <tr style="height:9mm">
+      <td><span class="et-c">Airport of Destination</span><div class="dato dato-c">{{ v(d.destino) }}{% if d.destino_codigo %} ({{ v(d.destino_codigo) }}){% endif %}</div></td>
+      <td><span class="et-c">Requested Flight/Date</span><div class="dato dato-c">{{ v(d.vuelo) }}</div></td>
+      <td><span class="et-c">Flight/Date</span><div class="dato dato-c">{{ v(d.vuelo2) }}</div></td>
+      <td><span class="et-c">Amount of Insurance</span><div class="dato dato-c">{{ v(d.seguro) }}</div></td>
+      <td><div class="legal" style="font-size:5.3pt">INSURANCE: If Carrier offers insurance, and such insurance is requested in accordance with the conditions thereof, indicate amount to be insured in figures in box marked "Amount of Insurance".</div></td>
+    </tr>
+  </table>
+  <table class="g sin-borde-sup">
+    <tr style="height:11mm"><td><span class="et">Handling Information</span><div class="dato">{{ v(d.manejo) }}</div></td></tr>
+  </table>
+  <table class="g sin-borde-sup">
+    <colgroup><col style="width:7%"><col style="width:9.5%"><col style="width:3%"><col style="width:1.2%"><col style="width:8%"><col style="width:1.2%"><col style="width:9%"><col style="width:1.2%"><col style="width:8.5%"><col style="width:1.2%"><col style="width:12%"><col style="width:1.2%"><col style="width:36%"></colgroup>
+    <tr style="height:8mm">
+      <td><span class="et-c">No. of Pieces RCP</span></td><td><span class="et-c">Gross Weight</span></td><td><span class="et-c">kg lb</span></td><td class="gris"></td>
+      <td><span class="et-c">Rate Class<br>Commodity Item No.</span></td><td class="gris"></td>
+      <td><span class="et-c">Chargeable Weight</span></td><td class="gris"></td><td><span class="et-c">Rate / Charge</span></td><td class="gris"></td>
+      <td><span class="et-c">Total</span></td><td class="gris"></td><td><span class="et-c">Nature and Quantity of Goods<br>(incl. Dimensions or Volume)</span></td>
+    </tr>
+    <tr style="height:54mm">
+      <td><div class="dato dato-c">{{ d.total_piezas or '' }}</div></td>
+      <td><div class="dato" style="text-align:right">{{ monto(d.total_peso) }}</div></td>
+      <td><div class="dato dato-c">{{ 'L' if d.unidad_peso == 'L' else 'K' }}</div></td><td class="gris"></td>
+      <td><div class="dato dato-c">{{ v(d.clase_tarifa) }}{% if d.item_mercancia %}
+{{ d.item_mercancia }}{% endif %}</div></td><td class="gris"></td>
+      <td><div class="dato" style="text-align:right">{{ monto(d.peso_cobrable) }}</div></td><td class="gris"></td>
+      <td><div class="dato" style="text-align:right">{{ monto(d.tarifa) if not d.es_master else '' }}</div></td><td class="gris"></td>
+      <td><div class="dato" style="text-align:right">{{ monto(flete) if flete and not d.es_master else ('AS AGREED' if d.es_master else '') }}</div></td><td class="gris"></td>
+      <td><div class="dato">{{ v(d.descripcion) }}{% if d.total_volumen %}
+VOL: {{ d.total_volumen|numero }} M3{% endif %}{% if d.es_master and d.hijas_activas %}
+
+{{ d.hijas_activas|length }} HAWB: {{ d.hijas_activas|map(attribute='numero')|join(', ') }}{% endif %}</div></td>
+    </tr>
+  </table>
+  <table class="g sin-borde-sup">
+    <colgroup><col style="width:18.5%"><col style="width:18.5%"><col style="width:63%"></colgroup>
+    <tr style="height:6.2mm"><td><span class="et-c">Prepaid &nbsp; Weight Charge</span><div class="dato" style="text-align:right">{{ monto(flete) if d.pago == 'PP' and not d.es_master }}</div></td>
+      <td><span class="et-c">Weight Charge &nbsp; Collect</span><div class="dato" style="text-align:right">{{ monto(flete) if d.pago == 'CC' and not d.es_master }}</div></td>
+      <td rowspan="3"><span class="et">Other Charges</span><div class="dato">{{ v(d.otros_cargos) }}</div></td></tr>
+    <tr style="height:6.2mm"><td><span class="et-c">Valuation Charge</span><div class="dato" style="text-align:right">{{ monto(d.cargo_valoracion) if d.pago == 'PP' }}</div></td>
+      <td><span class="et-c">Valuation Charge</span><div class="dato" style="text-align:right">{{ monto(d.cargo_valoracion) if d.pago == 'CC' }}</div></td></tr>
+    <tr style="height:6.2mm"><td><span class="et-c">Tax</span><div class="dato" style="text-align:right">{{ monto(d.impuesto) if d.pago == 'PP' }}</div></td>
+      <td><span class="et-c">Tax</span><div class="dato" style="text-align:right">{{ monto(d.impuesto) if d.pago == 'CC' }}</div></td></tr>
+    <tr style="height:6.2mm"><td><span class="et-c">Total Other Charges Due Agent</span><div class="dato" style="text-align:right">{{ monto(d.cargos_agente) if d.pago == 'PP' }}</div></td>
+      <td><span class="et-c">Total Other Charges Due Agent</span><div class="dato" style="text-align:right">{{ monto(d.cargos_agente) if d.pago == 'CC' }}</div></td>
+      <td rowspan="3"><div class="legal" style="font-size:6.2pt">Shipper certifies that the particulars on the face hereof are correct and that insofar as any part of the consignment contains dangerous goods, such part is properly described by name and is in proper condition for carriage by air according to the applicable Dangerous Goods Regulations.</div>
+        <div style="margin-top:7mm;border-top:.6pt dotted #111;text-align:center"><span class="et-c">Signature of Shipper or his Agent</span></div></td></tr>
+    <tr style="height:6.2mm"><td><span class="et-c">Total Other Charges Due Carrier</span><div class="dato" style="text-align:right">{{ monto(d.cargos_transportista) if d.pago == 'PP' }}</div></td>
+      <td><span class="et-c">Total Other Charges Due Carrier</span><div class="dato" style="text-align:right">{{ monto(d.cargos_transportista) if d.pago == 'CC' }}</div></td></tr>
+    <tr style="height:4mm"><td class="gris-c"></td><td class="gris-c"></td></tr>
+    <tr style="height:6.2mm"><td><span class="et-c">Total Prepaid</span><div class="dato" style="text-align:right">{{ monto(d.total_prepagado) if not d.es_master }}</div></td>
+      <td><span class="et-c">Total Collect</span><div class="dato" style="text-align:right">{{ monto(d.total_cobro) if not d.es_master }}</div></td>
+      <td rowspan="2" style="vertical-align:bottom">
+        <table style="width:100%;border-collapse:collapse"><tr>
+          <td style="border:0;padding:0;width:24%"><div class="dato">{{ d.fecha.strftime('%d %b %Y')|upper if d.fecha }}</div></td>
+          <td style="border:0;padding:0;width:28%"><div class="dato">{{ v(d.lugar_emision) }}</div></td>
+          <td style="border:0;padding:0"><div class="dato">{{ v(empresa.nombre) }}</div></td></tr>
+          <tr><td style="border:0;border-top:.6pt dotted #111;padding:0"><span class="et">Executed on (date)</span></td>
+            <td style="border:0;border-top:.6pt dotted #111;padding:0"><span class="et">at (place)</span></td>
+            <td style="border:0;border-top:.6pt dotted #111;padding:0"><span class="et">Signature of Issuing Carrier or its Agent</span></td></tr></table></td></tr>
+    <tr style="height:6.2mm"><td class="gris-c"><span class="et-c">Currency Conversion Rates</span></td><td class="gris-c"><span class="et-c">CC Charges in Dest. Currency</span></td></tr>
+    <tr style="height:6.2mm"><td class="gris-c"><span class="et-c">For Carrier's Use only at Destination</span></td><td class="gris-c"><span class="et-c">Charges at Destination</span></td>
+      <td><span class="et">Total Collect Charges</span></td></tr>
+  </table>
+  <div class="copia">{{ copia }}</div>
+</div>
+{% if reverso %}
+<div class="hoja">
+  <div class="reverso">{{ condiciones.en }}
+
+{{ condiciones.es }}</div>
+</div>
+{% endif %}
+{% endfor %}
+</body>
+</html>

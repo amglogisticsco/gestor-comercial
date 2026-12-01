@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono, badge with context %}
+{% block titulo %}Guías y BL{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Guías y BL</h1><p>Guías aéreas, BL, consolidados y manifiestos de carga.</p></div>
+  <div class="acciones">
+    {% if modo == 'aereo' %}
+    <a class="btn" href="{{ url_for('guias.numeros') }}">Números de guía <span class="badge {{ 'b-aprobada' if disponibles else 'b-pendiente' }}" style="margin-left:4px">{{ disponibles }}</span></a>
+    <a class="btn" href="{{ url_for('guias.nueva', tipo='mawb') }}">{{ icono('mas') }} Master (MAWB)</a>
+    <a class="btn btn-primario" href="{{ url_for('guias.nueva', tipo='awb') }}">{{ icono('mas') }} Guía directa</a>
+    {% else %}
+    <a class="btn" href="{{ url_for('guias.nueva', tipo='mbl') }}">{{ icono('mas') }} BL master (MBL)</a>
+    <a class="btn btn-primario" href="{{ url_for('guias.nueva', tipo='bl') }}">{{ icono('mas') }} BL directo</a>
+    {% endif %}
+  </div>
+</div>
+<div class="pestanas">
+  <a href="{{ url_for('guias.lista', modo='aereo') }}" class="{{ 'activo' if modo == 'aereo' }}">Aéreo</a>
+  <a href="{{ url_for('guias.lista', modo='maritimo') }}" class="{{ 'activo' if modo == 'maritimo' }}">Marítimo</a>
+</div>
+<div class="tarjeta">
+  <div class="tarjeta-cab">
+    <form class="buscador" method="get"><input type="hidden" name="modo" value="{{ modo }}">
+      <input type="search" name="q" value="{{ q }}" placeholder="Buscar por número, DO, embarcador, consignatario, {{ 'vuelo' if modo == 'aereo' else 'buque' }} o destino">
+      <select name="estado" style="width:auto"><option value="">Todos los estados</option>{% for k, v in estados.items() %}<option value="{{ k }}" {{ 'selected' if k == estado }}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn" type="submit">Buscar</button></form>
+  </div>
+  {% if documentos %}
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Número</th><th>Tipo</th><th>{{ 'Aerolínea' if modo == 'aereo' else 'Naviera' }}</th><th>Ruta</th><th>DO / Embarcador</th><th class="der">Piezas</th><th class="der">Peso kg</th><th>Estado</th></tr></thead>
+    <tbody>{% for d in documentos %}
+      <tr><td><a class="principal-celda" href="{{ url_for('guias.ver', ident=d.id) }}">{{ d.numero or '(sin número)' }}</a>
+          {% if d.master %}<div class="small muted">de {{ d.master.numero }}</div>{% endif %}</td>
+        <td><span class="badge {{ 'b-enviada' if d.es_master else ('b-borrador' if d.es_hija else 'b-aprobada') }}">{{ d.sigla }}</span>
+          {% if d.es_master %}<div class="small muted">{{ d.hijas_activas|length }} hija(s)</div>{% endif %}</td>
+        <td class="small">{{ d.transportista or '—' }}{% if d.vuelo %}<div class="muted">{{ d.vuelo }}</div>{% endif %}</td>
+        <td class="small">{{ d.origen_codigo or d.origen or '—' }} → {{ d.destino_codigo or d.destino or '—' }}</td>
+        <td class="small">{% if d.do %}<a href="{{ url_for('operaciones.ver', ident=d.do.id) }}">{{ d.do.numero }}</a>{% endif %}
+          <div class="muted">{{ (d.embarcador or '').split('\n')[0]|truncate(34) }}</div></td>
+        <td class="der num">{{ d.total_piezas or '—' }}</td><td class="der num">{{ d.total_peso|numero if d.total_peso else '—' }}</td>
+        <td>{{ badge(d.estado, ESTADOS) }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}
+  <div class="vacio">{% if q or estado %}No hay documentos con ese filtro.{% elif modo == 'aereo' %}Todavía no hay guías aéreas. Créalas desde el DO o con «Guía directa».{% else %}Todavía no hay BL. Créalos desde el DO o con «BL directo».{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

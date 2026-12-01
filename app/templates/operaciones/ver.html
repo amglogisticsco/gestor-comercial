@@ -106,12 +106,13 @@
         <div><div class="small muted">Costos {{ mon }}</div><strong class="num">{{ r.costos|moneda(mon) }}</strong></div>
         <div><div class="small muted">Utilidad {{ mon }}</div><strong class="num {{ 'txt-error' if r.utilidad < 0 else 'txt-ok' }}">{{ r.utilidad|moneda(mon) }}</strong>{% if r.margen is not none %} <span class="small muted">{{ r.margen|numero }} %</span>{% endif %}</div>
         {% endfor %}
-        {% if res|length > 1 %}
+        {% if res|length > 1 or (res and 'COP' not in res) %}
         <div style="grid-column:1/-1;border-top:1px solid var(--borde);padding-top:10px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
           <form method="post" action="{{ url_for('operaciones.guardar_trm', ident=do.id) }}" style="display:flex;gap:6px;align-items:center">{{ csrf() }}
-            <label class="small" style="margin:0">TRM para sumar</label><input type="text" name="trm" value="{{ do.trm_utilidad|crudo }}" style="width:110px;height:32px" inputmode="decimal">
+            <label class="small" style="margin:0" title="La tasa con la que el banco te pagó los dólares al llegar a Colombia">TRM del banco (monetización)</label><input type="text" name="trm" value="{{ do.trm_utilidad|crudo }}" style="width:110px;height:32px" inputmode="decimal" placeholder="3.950,50">
             <button class="btn btn-sm" type="submit">Aplicar</button></form>
-          {% if total %}<span>Utilidad total: <strong class="num {{ 'txt-error' if total.utilidad < 0 else 'txt-ok' }}">{{ total.utilidad|moneda('COP') }}</strong>{% if total.margen is not none %} <span class="small muted">({{ total.margen|numero }} %)</span>{% endif %}</span>{% endif %}
+          {% if not total %}<span class="small muted">Escribe la TRM con la que el banco te monetizó los dólares para ver la utilidad real en pesos.</span>{% endif %}
+          {% if total %}<span>Utilidad total en pesos: <strong class="num {{ 'txt-error' if total.utilidad < 0 else 'txt-ok' }}">{{ total.utilidad|moneda('COP') }}</strong>{% if total.margen is not none %} <span class="small muted">({{ total.margen|numero }} %)</span>{% endif %}</span>{% endif %}
         </div>{% endif %}
       </div>
       <div class="tabla-envoltura"><table class="tabla">
@@ -128,7 +129,8 @@
       {% else %}<div class="vacio">Registra lo que cobras al cliente y lo que pagas a cada proveedor para ver la utilidad de este DO.</div>{% endif %}
       <form method="post" action="{{ url_for('operaciones.agregar_movimiento', ident=do.id) }}" class="form-mov">{{ csrf() }}
         <select name="tipo" id="mov-tipo"><option value="costo">Costo</option><option value="ingreso">Ingreso</option></select>
-        <input type="text" name="concepto" placeholder="Concepto (flete, transporte…)" required>
+        <input type="text" name="concepto" placeholder="Concepto: escribe o elige de la lista" list="lista-conceptos" autocomplete="off" required>
+        <datalist id="lista-conceptos">{% for c in conceptos %}<option value="{{ c }}">{% endfor %}</datalist>
         <select name="proveedor_id" id="mov-prov"><option value="">Proveedor…</option>
           {% for tipo, grupo in proveedores|groupby('tipo') %}<optgroup label="{{ tipo }}">{% for p in grupo %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</optgroup>{% endfor %}</select>
         <select name="moneda" style="width:86px">{% for mon in ['COP', 'USD', 'EUR'] %}<option {{ 'selected' if mon == (do.cotizacion.moneda if do.cotizacion else 'COP') }}>{{ mon }}</option>{% endfor %}</select>

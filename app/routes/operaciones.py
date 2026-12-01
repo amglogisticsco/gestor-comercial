@@ -133,11 +133,16 @@ def editar(ident):
 
 @bp.route("/<int:ident>")
 def ver(ident):
-    from ..models import Proveedor
+    from ..models import Proveedor, Servicio
 
+    do = obtener(Operacion, ident)
     proveedores = Proveedor.query.filter_by(activo=True).order_by(Proveedor.tipo, Proveedor.nombre).all()
-    return render_template("operaciones/ver.html", do=obtener(Operacion, ident), estados=ESTADOS_DO,
-                           categorias=CATEGORIAS_DOCUMENTO, espacio=_espacio(), proveedores=proveedores)
+    # Conceptos sugeridos: servicios del catálogo + los de la cotización del DO
+    conceptos = [s.nombre for s in Servicio.query.filter_by(activo=True).order_by(Servicio.nombre)]
+    if do.cotizacion:
+        conceptos = list(dict.fromkeys([i.descripcion for i in do.cotizacion.items] + conceptos))
+    return render_template("operaciones/ver.html", do=do, estados=ESTADOS_DO, categorias=CATEGORIAS_DOCUMENTO,
+                           espacio=_espacio(), proveedores=proveedores, conceptos=conceptos)
 
 
 # ----------------------------------------------------------------- Seguimiento

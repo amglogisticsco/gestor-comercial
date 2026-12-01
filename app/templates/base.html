@@ -8,7 +8,7 @@
   <title>{% block titulo %}Panel{% endblock %} · {{ emp.nombre }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=version_css) }}">
   <style>:root { --marca: {{ emp.color or '#373435' }}; --acento: {{ emp.color_acento or '#ED3237' }}; }</style>
 </head>
 <body>

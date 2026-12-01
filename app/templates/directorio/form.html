@@ -15,6 +15,7 @@
       <select name="tipo" id="tipo">{% for t in tipos %}<option {{ 'selected' if t == p.tipo }}>{{ t }}</option>{% endfor %}</select></div>
     <div class="c-3"><label>NIT / Tax ID <span class="opc">(opcional)</span></label><input type="text" name="nit" value="{{ p.nit or '' }}"></div>
     <div class="c-3"><label>Teléfono de la empresa</label><input type="text" name="telefono_empresa" value="{{ p.telefono_empresa or '' }}"></div>
+    <div class="c-6"><label>Dirección <span class="opc">(para guías y BL)</span></label><input type="text" name="direccion" value="{{ p.direccion or '' }}"></div>
     <div class="c-3"><label>Ciudad</label><input type="text" name="ciudad" value="{{ p.ciudad or '' }}"></div>
     <div class="c-3"><label>País</label><input type="text" name="pais" value="{{ p.pais or '' }}"></div>
     <div class="c-3"><label>Sitio web</label><input type="text" name="web" value="{{ p.web or '' }}"></div>

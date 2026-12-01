@@ -72,7 +72,7 @@
       {% if p.email_cc %}<dt>En copia</dt><dd>{{ p.email_cc }}</dd>{% endif %}
       <dt>Celular</dt><dd>{{ p.telefono or '—' }}</dd>
       {% if p.telefono_empresa %}<dt>Tel. empresa</dt><dd>{{ p.telefono_empresa }}</dd>{% endif %}
-      <dt>Ubicación</dt><dd>{{ [p.ciudad, p.pais]|select|join(', ') or '—' }}</dd>
+      <dt>Ubicación</dt><dd>{% if p.direccion %}{{ p.direccion }}<br>{% endif %}{{ [p.ciudad, p.pais]|select|join(', ') or '—' }}</dd>
       {% if p.codigo_iata %}<dt>{{ 'Código IATA' if p.tipo == 'Aerolínea' else 'Código SCAC' }}</dt><dd>{{ p.codigo_iata }}</dd>{% endif %}
       {% if p.prefijo_awb %}<dt>Prefijo de guía</dt><dd>{{ p.prefijo_awb }} · <a href="{{ url_for('guias.numeros', aerolinea=p.id) }}">ver números de guía</a></dd>{% endif %}
       {% if p.nit %}<dt>NIT / Tax ID</dt><dd>{{ p.nit }}</dd>{% endif %}

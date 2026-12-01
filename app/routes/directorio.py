@@ -11,7 +11,7 @@ from . import obtener
 bp = Blueprint("directorio", __name__, url_prefix="/directorio")
 
 CAMPOS = ["nombre", "nit", "tratamiento", "contacto_nombre", "cargo", "email", "email_cc", "telefono", "telefono_empresa",
-          "ciudad", "pais", "web", "red", "cobertura", "servicios_ofrecidos", "notas"]
+          "direccion", "ciudad", "pais", "web", "red", "cobertura", "servicios_ofrecidos", "notas"]
 
 
 def _buscar(modelo, columnas, q):

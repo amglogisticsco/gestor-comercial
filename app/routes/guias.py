@@ -38,6 +38,26 @@ def _datos_empresa():
     return "\n".join(l for l in lineas if l).upper()
 
 
+def _datos_proveedor(p):
+    lineas = [p.nombre, p.direccion, ", ".join(x for x in (p.ciudad, p.pais) if x), f"TAX ID {p.nit}" if p.nit else "",
+              p.telefono_empresa or p.telefono]
+    return "\n".join(l for l in lineas if l).upper()
+
+
+def _partes_directorio():
+    """Clientes y agentes/proveedores para llenar embarcador, consignatario y notify."""
+    from ..models import Cliente
+
+    clientes = [{"grupo": "Clientes", "nombre": c.razon_social, "texto": _datos_cliente(c)}
+                for c in Cliente.query.filter_by(activo=True).order_by(Cliente.razon_social)]
+    otros = [{"grupo": "Agentes internacionales" if p.es_agente else "Proveedores", "nombre": p.nombre,
+              "texto": _datos_proveedor(p)}
+             for p in Proveedor.query.filter(Proveedor.activo.is_(True), Proveedor.tipo.notin_(["Aerolínea", "Naviera"]))
+             .order_by(Proveedor.nombre)]
+    return [{"grupo": "Mi empresa", "nombre": Empresa.actual().nombre, "texto": _datos_empresa()}] + clientes + \
+        sorted(otros, key=lambda x: (x["grupo"] != "Agentes internacionales", x["nombre"]))
+
+
 def _datos_cliente(c):
     lineas = [c.razon_social, c.direccion, ", ".join(x for x in (c.ciudad, c.pais) if x),
               f"NIT {c.nit}" if c.nit else "", c.telefono_empresa or c.telefono]
@@ -202,7 +222,7 @@ def _contexto(doc):
     for n in NumeroGuia.query.filter_by(documento_id=None, anulado=False).all():
         stock[n.proveedor_id] = stock.get(n.proveedor_id, 0) + 1
     return {"d": doc, "tipos": TIPOS_DOCUMENTO, "transportistas": _transportistas(aereo), "masters": masters,
-            "operaciones": operaciones, "stock": stock,
+            "operaciones": operaciones, "stock": stock, "partes": _partes_directorio(),
             "numero_do": (Empresa.actual().hija_numero or "do") == "do"}
 
 

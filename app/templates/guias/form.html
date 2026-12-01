@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icono, csrf with context %}
 {% set aereo = d.es_aereo %}
+{% macro elegir(campo) -%}
+<select class="elegir-parte" data-destino="{{ campo }}" style="margin-bottom:6px;height:32px;font-size:13px"><option value="">Elegir del directorio…</option>
+  {% for grupo, items in partes|groupby('grupo') %}<optgroup label="{{ grupo }}">{% for x in items %}<option value="{{ x.texto }}">{{ x.nombre }}</option>{% endfor %}</optgroup>{% endfor %}
+</select>
+{%- endmacro %}
 {% block titulo %}{{ ('Editar ' ~ d.numero) if d.id else tipos[d.tipo] }}{% endblock %}
 {% block contenido %}
 <div class="encabezado"><div>
@@ -38,11 +43,11 @@
     </div></div>
 
     <div class="seccion-form"><h3>Partes</h3><div class="form-grid">
-      <div class="c-6"><label>Embarcador / Shipper <span class="opc">(nombre y dirección)</span></label><textarea name="embarcador" rows="4">{{ d.embarcador or '' }}</textarea>
+      <div class="c-6"><label>Embarcador / Shipper <span class="opc">(nombre y dirección)</span></label>{{ elegir("embarcador") }}<textarea name="embarcador" rows="4">{{ d.embarcador or '' }}</textarea>
         {% if aereo %}<input type="text" name="embarcador_cuenta" value="{{ d.embarcador_cuenta or '' }}" placeholder="Shipper's account number" style="margin-top:6px">{% endif %}</div>
-      <div class="c-6"><label>Consignatario / Consignee</label><textarea name="consignatario" rows="4">{{ d.consignatario or '' }}</textarea>
+      <div class="c-6"><label>Consignatario / Consignee</label>{{ elegir("consignatario") }}<textarea name="consignatario" rows="4">{{ d.consignatario or '' }}</textarea>
         {% if aereo %}<input type="text" name="consignatario_cuenta" value="{{ d.consignatario_cuenta or '' }}" placeholder="Consignee's account number" style="margin-top:6px">{% endif %}</div>
-      {% if not aereo %}<div class="c-6"><label>Notificar a / Notify party</label><textarea name="notificar" rows="3">{{ d.notificar or '' }}</textarea></div>{% endif %}
+      {% if not aereo %}<div class="c-6"><label>Notificar a / Notify party</label>{{ elegir("notificar") }}<textarea name="notificar" rows="3">{{ d.notificar or '' }}</textarea></div>{% endif %}
       <div class="c-6"><label>{{ 'Agente emisor (nombre y ciudad)' if aereo else 'Agente / Forwarding agent' }}</label><textarea name="agente" rows="{{ 3 if not aereo else 2 }}">{{ d.agente or '' }}</textarea></div>
       {% if aereo %}
       <div class="c-3"><label>Código IATA del agente</label><input type="text" name="agente_iata" value="{{ d.agente_iata or '' }}"></div>
@@ -118,6 +123,13 @@
 {% endblock %}
 {% block scripts %}
 <script>
+// Embarcador / consignatario / notify desde el directorio (clientes nacionales y del exterior, agentes)
+document.querySelectorAll('.elegir-parte').forEach(sel => sel.addEventListener('change', () => {
+  if (!sel.value) return;
+  const area = document.querySelector('[name=' + sel.dataset.destino + ']');
+  if (area.value.trim() && !confirm('¿Reemplazar lo que está escrito?')) { sel.value = ''; return; }
+  area.value = sel.value; sel.value = '';
+}));
 // Al elegir la aerolínea / naviera del directorio se llenan sus datos
 document.getElementById('transportista').addEventListener('change', e => {
   const o = e.target.selectedOptions[0]; if (!o || !o.value) return;

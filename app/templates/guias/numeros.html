@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icono, csrf with context %}
-{% block titulo %}Números de guía{% endblock %}
+{% block titulo %}Números de guía aérea{% endblock %}
 {% block contenido %}
 <div class="encabezado"><div>
-  <div class="migas"><a href="{{ url_for('guias.lista') }}">Guías y BL</a></div>
-  <h1>Números de guía</h1><p>Los números que te asigna cada aerolínea. Al crear una guía se toma el siguiente disponible.</p>
+  <div class="migas"><a href="{{ url_for('guias.lista', modo='aereo') }}">Guías y BL</a> / Aéreo</div>
+  <h1>Números de guía aérea</h1><p>Solo aerolíneas: los números que te asigna cada una. Al crear una guía se toma el siguiente disponible. (Los BL no se registran aquí: el número lo da la naviera en su página.)</p>
 </div></div>
 <div class="rejilla-3-1">
   <div>

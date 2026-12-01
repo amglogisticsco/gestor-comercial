@@ -827,6 +827,7 @@ class DocumentoTransporte(db.Model):
     peso_cobrable = db.Column(db.Float, default=0)
     tarifa = db.Column(db.Float, default=0)
     volumen_m3 = db.Column(db.Float, default=0)
+    dimensiones = db.Column(db.Text, default="")  # "3 x 120x80x90" (piezas x largo x ancho x alto en cm), una por línea
     descripcion = db.Column(db.Text, default="")  # naturaleza y cantidad de la mercancía
     marcas = db.Column(db.Text, default="")  # BL: marcas y números
     contenedores = db.Column(db.Text, default="")  # BL: contenedor / precinto
@@ -863,6 +864,11 @@ class DocumentoTransporte(db.Model):
     @property
     def sigla(self):
         return self.tipo.upper()
+
+    @property
+    def peso_volumetrico(self):
+        """Aéreo IATA: 1 m³ = 167 kg (cm³ / 6.000)."""
+        return round((self.volumen_m3 or 0) * 167, 2)
 
     @property
     def total_flete(self):

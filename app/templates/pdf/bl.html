@@ -71,7 +71,8 @@ MBL {{ d.master.numero }} · {{ v(d.master.transportista) }}{% endif %}</div></d
 
 {{ v(d.marcas) }}{% endif %}</div></td>
     <td><div class="dato">{{ d.total_piezas or '' }}</div></td>
-    <td><div class="dato">{{ v(d.descripcion) }}{% if d.es_master and d.hijas_activas %}
+    <td><div class="dato">{{ v(d.descripcion) }}{% if d.dimensiones %}
+DIMS (CM): {{ v(d.dimensiones) }}{% endif %}{% if d.es_master and d.hijas_activas %}
 
 {{ d.hijas_activas|length }} HBL: {{ d.hijas_activas|map(attribute='numero')|join(', ') }}{% endif %}{% if d.manejo %}
 

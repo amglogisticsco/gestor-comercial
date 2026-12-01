@@ -19,7 +19,7 @@ CAMPOS_TEXTO = ["numero", "transportista", "lugar_emision", "embarcador", "embar
                 "referencia", "origen", "origen_codigo", "destino", "destino_codigo", "ruta", "primer_transportista",
                 "vuelo", "vuelo2", "lugar_recibo", "lugar_entrega", "valor_transporte", "valor_aduana", "seguro",
                 "manejo", "unidad_peso", "clase_tarifa", "item_mercancia", "descripcion", "marcas", "contenedores",
-                "otros_cargos", "notas"]
+                "otros_cargos", "notas", "dimensiones"]
 CAMPOS_NUMERO = ["peso_bruto", "peso_cobrable", "tarifa", "volumen_m3", "cargos_agente", "cargos_transportista",
                  "cargo_valoracion", "impuesto"]
 CONSOLIDADO = {"mawb": "CONSOLIDATION AS PER ATTACHED MANIFEST",
@@ -299,6 +299,23 @@ def preparar_correo(ident):
         return redirect(url_for("guias.ver", ident=doc.id))
     borrador = servicio_correo.borrador_guia(doc, cliente=cliente, proveedor=proveedor)
     return redirect(url_for("correos.editar", ident=borrador.id))
+
+
+@bp.route("/<int:ident>/pesos", methods=["POST"])
+def actualizar_pesos(ident):
+    """Datos que da la aerolínea / el puerto al recibir la carga: piezas, peso real, dimensiones y volumen."""
+    doc = obtener(DocumentoTransporte, ident)
+    doc.piezas = int(a_numero(request.form.get("piezas"), doc.piezas or 0))
+    doc.peso_bruto = a_numero(request.form.get("peso_bruto"), doc.peso_bruto or 0)
+    doc.dimensiones = request.form.get("dimensiones", "").strip()
+    doc.volumen_m3 = a_numero(request.form.get("volumen_m3"), 0)
+    if doc.es_aereo:
+        doc.peso_cobrable = a_numero(request.form.get("peso_cobrable"), 0) or max(doc.peso_bruto, doc.peso_volumetrico)
+    if request.form.get("emitir") == "1" and doc.estado == "borrador":
+        doc.estado = "emitido"
+    db.session.commit()
+    flash(f"Pesos de {doc.numero} actualizados" + (" y guía emitida." if doc.estado == "emitido" and request.form.get("emitir") == "1" else "."), "ok")
+    return redirect(url_for("guias.ver", ident=doc.id))
 
 
 @bp.route("/<int:ident>/estado", methods=["POST"])

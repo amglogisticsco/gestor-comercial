@@ -128,7 +128,8 @@ DO {{ d.do.numero }}{% endif %}</div></td>
       <td><div class="dato" style="text-align:right">{{ monto(d.peso_cobrable) }}</div></td><td class="gris"></td>
       <td><div class="dato" style="text-align:right">{{ monto(d.tarifa) if not d.es_master else '' }}</div></td><td class="gris"></td>
       <td><div class="dato" style="text-align:right">{{ monto(flete) if flete and not d.es_master else ('AS AGREED' if d.es_master else '') }}</div></td><td class="gris"></td>
-      <td><div class="dato">{{ v(d.descripcion) }}{% if d.total_volumen %}
+      <td><div class="dato">{{ v(d.descripcion) }}{% if d.dimensiones %}
+DIMS (CM): {{ v(d.dimensiones) }}{% endif %}{% if d.total_volumen %}
 VOL: {{ d.total_volumen|numero }} M3{% endif %}{% if d.es_master and d.hijas_activas %}
 
 {{ d.hijas_activas|length }} HAWB: {{ d.hijas_activas|map(attribute='numero')|join(', ') }}{% endif %}</div></td>

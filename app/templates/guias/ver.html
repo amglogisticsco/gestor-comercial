@@ -69,6 +69,21 @@
       {% if d.ruta %}<dt>Ruta</dt><dd>{{ d.ruta }}</dd>{% endif %}
       {% if d.vuelo %}<dt>{{ 'Vuelo' if aereo else 'Buque' }}</dt><dd>{{ d.vuelo }}{% if d.vuelo2 %} / {{ d.vuelo2 }}{% endif %}</dd>{% endif %}
     </dl></div></div>
+    {% if not d.es_master and d.estado != 'anulado' %}
+    <form class="tarjeta" method="post" action="{{ url_for('guias.actualizar_pesos', ident=d.id) }}" id="form-pesos">{{ csrf() }}
+      <div class="tarjeta-cab"><h2>Recepción en {{ 'la aerolínea' if aereo else 'el puerto' }}</h2></div>
+      <div class="tarjeta-cuerpo"><div class="form-grid">
+        <div class="c-6"><label>Piezas</label><input type="text" name="piezas" value="{{ d.piezas or '' }}" inputmode="numeric"></div>
+        <div class="c-6"><label>Peso real (kg)</label><input type="text" name="peso_bruto" value="{{ d.peso_bruto|crudo }}" inputmode="decimal"></div>
+        <div class="c-12"><label>Dimensiones (cm)</label><textarea name="dimensiones" rows="2" style="min-height:58px" placeholder="3 x 120x80x90">{{ d.dimensiones or '' }}</textarea></div>
+        <div class="c-6"><label>Volumen m³</label><input type="text" name="volumen_m3" value="{{ d.volumen_m3|crudo }}" inputmode="decimal"></div>
+        {% if aereo %}<div class="c-6"><label>Peso cobrable</label><input type="text" name="peso_cobrable" value="{{ d.peso_cobrable|crudo }}" inputmode="decimal"></div>
+        <div class="c-12 small muted" id="calc-pesos"></div>{% endif %}
+      </div>
+      {% if d.estado == 'borrador' %}<label class="check" style="margin-top:10px"><input type="checkbox" name="emitir" value="1"> Marcar como emitida</label>{% endif %}
+      <button class="btn btn-primario" type="submit" style="width:100%;justify-content:center;margin-top:10px">Guardar pesos</button></div>
+    </form>
+    {% endif %}
     <form class="tarjeta" method="post" action="{{ url_for('guias.preparar_correo', ident=d.id) }}">{{ csrf() }}
       <div class="tarjeta-cab"><h2>Enviar por correo</h2></div>
       <div class="tarjeta-cuerpo">
@@ -99,4 +114,35 @@
     {% endif %}
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+{% if not d.es_master %}
+<script>
+(() => {
+  const f = document.getElementById('form-pesos'); if (!f) return;
+  const $ = n => f.querySelector('[name=' + n + ']');
+  const num = v => { v = String(v || '').trim(); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+  const f2 = n => n.toLocaleString('es-CO', {maximumFractionDigits: 2});
+  let cobrableManual = false;
+  if ($('peso_cobrable')) $('peso_cobrable').addEventListener('input', () => cobrableManual = true);
+  function calcular(desdeDims) {
+    // "3 x 120x80x90" o "120x80x90" (1 pieza), una línea por grupo
+    let vol = 0, pzs = 0;
+    $('dimensiones').value.split('\n').forEach(l => {
+      const n = (l.match(/\d+(?:[.,]\d+)?/g) || []).map(x => parseFloat(x.replace(',', '.')));
+      if (n.length >= 4) { vol += n[0] * n[1] * n[2] * n[3]; pzs += n[0]; }
+      else if (n.length === 3) { vol += n[0] * n[1] * n[2]; pzs += 1; }
+    });
+    if (desdeDims && vol) { $('volumen_m3').value = String(Math.round(vol / 1e6 * 1000) / 1000).replace('.', ','); if (!num($('piezas').value)) $('piezas').value = pzs; }
+    const salida = document.getElementById('calc-pesos'); if (!salida) return;
+    const volKg = num($('volumen_m3').value) * 167, real = num($('peso_bruto').value), cobrable = Math.max(real, volKg);
+    if (!cobrableManual) $('peso_cobrable').value = cobrable ? String(Math.round(cobrable * 100) / 100).replace('.', ',') : '';
+    salida.textContent = 'Peso volumétrico: ' + f2(volKg) + ' kg · cobrable: el mayor entre real y volumétrico.';
+  }
+  $('dimensiones').addEventListener('input', () => calcular(true));
+  ['peso_bruto', 'volumen_m3'].forEach(n => $(n).addEventListener('input', () => calcular(false)));
+  calcular(false);
+})();
+</script>
+{% endif %}
 {% endblock %}

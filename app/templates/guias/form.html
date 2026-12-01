@@ -93,7 +93,9 @@
       {% else %}
       <div class="c-2"><label>Volumen m³</label><input type="text" name="volumen_m3" value="{{ d.volumen_m3|crudo }}" inputmode="decimal"></div>
       {% endif %}
-      <div class="c-12"><label>{{ 'Naturaleza y cantidad de la mercancía (incl. dimensiones o volumen)' if aereo else 'Descripción de la mercancía' }}</label><textarea name="descripcion" rows="3">{{ d.descripcion or '' }}</textarea></div>
+      <div class="c-12"><label>Dimensiones <span class="opc">(una línea por grupo: piezas x largo x ancho x alto en cm · ej.: 3 x 120x80x90)</span></label><textarea name="dimensiones" rows="2" style="min-height:60px">{{ d.dimensiones or '' }}</textarea>
+        <div class="ayuda">Si aún no las tienes, guarda el borrador y complétalas cuando {{ 'la aerolínea' if aereo else 'el puerto' }} reciba la carga.</div></div>
+      <div class="c-12"><label>{{ 'Naturaleza y cantidad de la mercancía' if aereo else 'Descripción de la mercancía' }}</label><textarea name="descripcion" rows="3">{{ d.descripcion or '' }}</textarea></div>
       <div class="c-12"><label>{{ 'Handling information' if aereo else 'Observaciones en el BL' }}</label><textarea name="manejo" rows="2">{{ d.manejo or '' }}</textarea></div>
     </div></div>
 
@@ -118,7 +120,7 @@
     </div></div>
     <div class="pie-form"><a class="btn" href="{{ url_for('guias.ver', ident=d.id) if d.id else url_for('guias.lista', modo='aereo' if aereo else 'maritimo') }}">Cancelar</a>
       <button class="btn" type="submit" formaction="{{ url_for('guias.vista_previa', tipo=d.tipo, ident=d.id) }}" formtarget="_blank" formnovalidate>{{ icono('pdf') }} Vista previa PDF</button>
-      <button class="btn btn-primario" type="submit">Guardar</button></div>
+      <button class="btn btn-primario" type="submit">{{ 'Guardar borrador' if not d.id or d.estado == 'borrador' else 'Guardar' }}</button></div>
   </div>
 </form>
 {% endblock %}

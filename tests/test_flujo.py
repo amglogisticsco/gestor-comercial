@@ -616,7 +616,7 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
     c = cliente_http
     post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
     with c.app.app_context():
-        av = Proveedor(nombre="AVIANCA CARGO", tipo="Aerolínea")
+        av = Proveedor(nombre="AVIANCA CARGO", tipo="Aerolínea", codigo_iata="AV", prefijo_awb="045")
         cli = Cliente(razon_social="Liurisa", pais="Trinidad y Tobago", direccion="Port of Spain")
         db.session.add_all([av, cli])
         db.session.commit()
@@ -625,7 +625,7 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
         db.session.add(op)
         db.session.commit()
         av_id, op_id = av.id, op.id
-    r = post(c, "/guias/numeros", {"proveedor_id": str(av_id), "primero": "045-12345675", "cantidad": "3"})
+    r = post(c, "/guias/numeros", {"proveedor_id": str(av_id), "primero": "1234 5675", "cantidad": "3"})  # sin prefijo
     assert "3 números de guía agregados" in r.get_data(as_text=True)
     # Master: toma el siguiente número disponible
     r = post(c, "/guias/nueva?tipo=mawb", {"transportista_id": str(av_id), "numero": "", "origen_codigo": "bog",
@@ -634,7 +634,7 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
     with c.app.app_context():
         master = DocumentoTransporte.query.filter_by(tipo="mawb").one()
         mid = master.id
-        assert master.origen_codigo == "BOG"
+        assert master.origen_codigo == "BOG" and master.primer_transportista == "AV"
         assert NumeroGuia.query.filter_by(numero="045-12345675").one().documento_id == mid
     # Hija desde el DO
     html = c.get(f"/guias/nueva?tipo=hawb&do_id={op_id}&master_id={mid}").get_data(as_text=True)
@@ -661,6 +661,9 @@ def test_guias_consolidado_y_manifiesto(cliente_http):
     for url in ["/guias/", "/guias/?modo=maritimo", "/guias/numeros", f"/guias/{mid}", f"/guias/{hid}/editar",
                 f"/do/{op_id}", "/guias/nueva?tipo=bl", "/guias/nueva?tipo=hbl"]:
         assert c.get(url).status_code == 200, url
+    # Número de otra aerolínea: se avisa
+    r = post(c, "/guias/nueva?tipo=awb", {"transportista_id": str(av_id), "numero": "230-12345675"}, desde="/guias/nueva?tipo=awb")
+    assert "sus guías empiezan por 045" in r.get_data(as_text=True)
     # BL directo sin número: error claro
     r = post(c, "/guias/nueva?tipo=bl", {"numero": ""}, desde="/guias/nueva?tipo=bl")
     assert "número del BL" in r.get_data(as_text=True)

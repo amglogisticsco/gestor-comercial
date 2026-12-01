@@ -97,6 +97,8 @@ def _prellenar(doc, op, master):
                 prov = Proveedor.query.filter(Proveedor.nombre.ilike(op.transportista), Proveedor.tipo == tipo_prov).first()
                 doc.transportista_id = prov.id if prov else None
                 doc.transportista = (prov.nombre if prov else op.transportista).upper()
+                if prov and prov.codigo_iata and doc.es_aereo:
+                    doc.primer_transportista = prov.codigo_iata
     if doc.es_master:
         doc.embarcador = doc.embarcador or _datos_empresa()
         doc.descripcion = CONSOLIDADO[doc.tipo]
@@ -114,6 +116,10 @@ def _numero_guia(doc):
             return ("El número de guía no es válido: deben ser 11 dígitos (prefijo de la aerolínea + 8) "
                     "y el último es el dígito de control. Revísalo.")
         doc.numero = f"{partes[0]}-{partes[1]}"
+        prov = db.session.get(Proveedor, doc.transportista_id) if doc.transportista_id else None
+        if prov and prov.prefijo_awb and prov.prefijo_awb != partes[0]:
+            return (f"El número {doc.numero} no es de {prov.nombre}: sus guías empiezan por {prov.prefijo_awb}. "
+                    "Revisa la aerolínea o el número.")
     elif doc.transportista_id:
         libre = NumeroGuia.query.filter_by(proveedor_id=doc.transportista_id, documento_id=None, anulado=False) \
             .order_by(NumeroGuia.numero).first()
@@ -149,6 +155,8 @@ def _guardar(doc):
     doc.transportista_id = prov.id if prov else None
     if prov:
         doc.transportista = prov.nombre
+        if doc.es_aereo and not doc.primer_transportista and prov.codigo_iata:
+            doc.primer_transportista = prov.codigo_iata
     op = db.session.get(Operacion, request.form.get("do_id", type=int) or 0)
     doc.do_id = op.id if op else None
     if doc.tipo in DOC_HIJOS:
@@ -381,10 +389,14 @@ def numeros():
             for trozo in re.split(r"[,;\n]+", lista_txt):
                 if not trozo.strip():
                     continue
-                partes = normalizar_awb(trozo)
+                digitos = "".join(ch for ch in trozo if ch.isdigit())
+                partes = normalizar_awb(prov.prefijo_awb + digitos if len(digitos) == 8 and prov.prefijo_awb else trozo)
                 (nuevos if partes else errores).append(f"{partes[0]}-{partes[1]}" if partes else trozo.strip())
         else:  # primer número + cantidad: se generan los siguientes con su dígito de control
-            partes = normalizar_awb(request.form.get("primero", ""))
+            primero = "".join(ch for ch in request.form.get("primero", "") if ch.isdigit())
+            if len(primero) == 8 and prov.prefijo_awb:  # sin prefijo: se toma el de la aerolínea
+                primero = prov.prefijo_awb + primero
+            partes = normalizar_awb(primero)
             cantidad = min(max(request.form.get("cantidad", type=int) or 1, 1), 500)
             if not partes:
                 flash("El primer número no es válido (11 dígitos con dígito de control).", "error")

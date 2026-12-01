@@ -73,6 +73,8 @@
       <dt>Celular</dt><dd>{{ p.telefono or '—' }}</dd>
       {% if p.telefono_empresa %}<dt>Tel. empresa</dt><dd>{{ p.telefono_empresa }}</dd>{% endif %}
       <dt>Ubicación</dt><dd>{{ [p.ciudad, p.pais]|select|join(', ') or '—' }}</dd>
+      {% if p.codigo_iata %}<dt>{{ 'Código IATA' if p.tipo == 'Aerolínea' else 'Código SCAC' }}</dt><dd>{{ p.codigo_iata }}</dd>{% endif %}
+      {% if p.prefijo_awb %}<dt>Prefijo de guía</dt><dd>{{ p.prefijo_awb }} · <a href="{{ url_for('guias.numeros', aerolinea=p.id) }}">ver números de guía</a></dd>{% endif %}
       {% if p.nit %}<dt>NIT / Tax ID</dt><dd>{{ p.nit }}</dd>{% endif %}
       {% if p.web %}<dt>Web</dt><dd>{{ p.web }}</dd>{% endif %}
       {% if p.es_agente %}

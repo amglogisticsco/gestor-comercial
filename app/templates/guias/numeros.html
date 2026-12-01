@@ -39,7 +39,7 @@
           {% if not aerolineas %}<div class="ayuda">Crea la aerolínea en el <a href="{{ url_for('directorio.editar') }}">Directorio</a> (tipo «Aerolínea»).</div>{% endif %}</div>
         <div class="c-8"><label>Primer número</label><input type="text" name="primero" placeholder="045-12345675"></div>
         <div class="c-4"><label>Cantidad</label><input type="number" name="cantidad" value="10" min="1" max="500"></div>
-        <div class="c-12 ayuda" style="margin-top:-4px">Se generan los siguientes con su dígito de control.</div>
+        <div class="c-12 ayuda" style="margin-top:-4px">Se generan los siguientes con su dígito de control. Si la aerolínea tiene su prefijo en el Directorio, basta con los 8 dígitos.</div>
         <div class="c-12"><label>O pega la lista <span class="opc">(uno por línea)</span></label><textarea name="lista" rows="4" placeholder="045-12345675&#10;045-12345686"></textarea></div>
       </div></div>
       <div class="pie-form"><button class="btn btn-primario" type="submit">Agregar</button></div>

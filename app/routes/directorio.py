@@ -70,6 +70,8 @@ def editar(ident=None):
         for campo in CAMPOS:
             setattr(p, campo, request.form.get(campo, "").strip())
         p.email = p.email.lower()
+        p.codigo_iata = request.form.get("codigo_iata", "").strip().upper()[:4]
+        p.prefijo_awb = "".join(ch for ch in request.form.get("prefijo_awb", "") if ch.isdigit())[:3]
         p.tipo = request.form.get("tipo") if request.form.get("tipo") in TIPOS_PROVEEDOR else "Otro"
         p.activo = "1" in request.form.getlist("activo") if "activo" in request.form else True  # casilla + campo oculto
         if not p.nombre:

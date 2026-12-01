@@ -21,7 +21,7 @@
       {% endif %}
       <div class="c-4"><label>{{ 'Aerolínea' if aereo else 'Naviera' }}</label>
         <select name="transportista_id" id="transportista"><option value="">{{ '— escribir abajo —' }}</option>
-          {% for t in transportistas %}<option value="{{ t.id }}" {{ 'selected' if t.id == d.transportista_id }}>{{ t.nombre }}{% if aereo and d.tipo in ('awb', 'mawb') %} · {{ stock.get(t.id, 0) }} números libres{% endif %}</option>{% endfor %}
+          {% for t in transportistas %}<option value="{{ t.id }}" data-codigo="{{ t.codigo_iata or '' }}" data-prefijo="{{ t.prefijo_awb or '' }}" data-nombre="{{ t.nombre }}" {{ 'selected' if t.id == d.transportista_id }}>{{ t.nombre }}{% if t.codigo_iata %} ({{ t.codigo_iata }}){% endif %}{% if aereo and d.tipo in ('awb', 'mawb') %} · {{ stock.get(t.id, 0) }} números libres{% endif %}</option>{% endfor %}
         </select>
         <input type="text" name="transportista" value="{{ d.transportista or '' }}" placeholder="Nombre si no está en el directorio" style="margin-top:6px"></div>
       <div class="c-4"><label>Número {{ d.sigla }}</label>
@@ -117,6 +117,17 @@
 </form>
 {% endblock %}
 {% block scripts %}
+<script>
+// Al elegir la aerolínea / naviera del directorio se llenan sus datos
+document.getElementById('transportista').addEventListener('change', e => {
+  const o = e.target.selectedOptions[0]; if (!o || !o.value) return;
+  document.querySelector('[name=transportista]').value = o.dataset.nombre;
+  const pt = document.querySelector('[name=primer_transportista]');
+  if (pt && o.dataset.codigo) pt.value = o.dataset.codigo;
+  const num = document.querySelector('[name=numero]');
+  if (num && o.dataset.prefijo && {{ (d.tipo in ('awb', 'mawb'))|tojson }}) num.placeholder = 'Vacío = siguiente disponible (' + o.dataset.prefijo + '-…)';
+});
+</script>
 {% if d.es_hija %}
 <script>
 {% if numero_do %}

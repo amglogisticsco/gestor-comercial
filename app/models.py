@@ -226,6 +226,9 @@ class Proveedor(db.Model):
     red = db.Column(db.String(60), default="")
     cobertura = db.Column(db.String(300), default="")  # países / puertos / rutas que manejan
     servicios_ofrecidos = db.Column(db.String(300), default="")  # Aéreo, FCL, LCL, Courier…
+    # Solo aerolíneas y navieras
+    codigo_iata = db.Column(db.String(4), default="")  # aerolínea: AV, CM… / naviera: código SCAC (MAEU)
+    prefijo_awb = db.Column(db.String(3), default="")  # aerolínea: prefijo de guía (134 Avianca, 230 Copa)
     idioma = db.Column(db.String(2), default="")  # idioma preferido para correos (es / en)
     notas = db.Column(db.Text, default="")
     activo = db.Column(db.Boolean, default=True)

@@ -12,7 +12,7 @@ from flask import current_app, render_template
 
 from .. import db
 from ..filtros import fecha_larga, moneda
-from ..models import Correo, Empresa
+from ..models import Correo, Empresa, saludo_contacto
 from . import pdf
 
 
@@ -63,10 +63,8 @@ def _resumen_en(cot):
     return "the " + " ".join(partes + ["shipment"] + ([ruta] if ruta else []))
 
 
-def _saludo(nombre, idioma):
-    if idioma == "en":
-        return f"Dear {nombre or 'Sir or Madam'},"
-    return f"Buen día{', ' + nombre if nombre else ''}:"
+def _saludo(contacto, idioma):
+    return saludo_contacto(contacto, idioma)
 
 
 def _primer_nombre(texto):
@@ -84,7 +82,6 @@ def idioma_preferido(contacto):
 
 def _textos_cotizacion(cot, idioma):
     empresa = Empresa.actual()
-    nombre = cot.cliente.nombre_saludo
     if idioma == "en":
         if cot.revision:
             asunto = f"Quotation {cot.numero_base} – Revision {cot.revision} – {empresa.nombre}"
@@ -93,7 +90,7 @@ def _textos_cotizacion(cot, idioma):
         else:
             asunto = f"Quotation {cot.numero} – {empresa.nombre}"
             intro = f"We are pleased to send you quotation {cot.numero} for "
-        cuerpo = (f"{_saludo(nombre, 'en')}\n\n{intro}{_resumen_en(cot)}, for a total amount of "
+        cuerpo = (f"{_saludo(cot.cliente, 'en')}\n\n{intro}{_resumen_en(cot)}, for a total amount of "
                   f"{_moneda_en(cot.total, cot.moneda)}.\n\n"
                   f"This offer is valid for {cot.validez_dias} days (until {_fecha_en(cot.vence)}). "
                   "Please do not hesitate to contact us with any comments or adjustments you may need.\n\n"
@@ -107,7 +104,7 @@ def _textos_cotizacion(cot, idioma):
         asunto = f"Cotización {cot.numero} – {empresa.nombre}"
         intro = f"Reciba un cordial saludo. Adjuntamos la cotización {cot.numero} correspondiente a "
     cuerpo = (
-        f"{_saludo(nombre, 'es')}\n\n"
+        f"{_saludo(cot.cliente, 'es')}\n\n"
         f"{intro}"
         f"{cot.resumen}, por un valor total de {moneda(cot.total, cot.moneda)}.\n\n"
         f"La oferta tiene una vigencia de {cot.validez_dias} días (hasta el {fecha_larga(cot.vence)}). "
@@ -119,7 +116,6 @@ def _textos_cotizacion(cot, idioma):
 
 def _textos_anticipo(ant, idioma):
     empresa = Empresa.actual()
-    nombre = ant.cliente.nombre_saludo
     do = f", D.O. {ant.do_numero}" if ant.do_numero else ""
     pie = f"\n\n{empresa.pie_anticipo}" if empresa.pie_anticipo else ""
     if idioma == "en":
@@ -127,7 +123,7 @@ def _textos_anticipo(ant, idioma):
         limite = f", preferably before {_fecha_en(ant.fecha_limite)}" if ant.fecha_limite else ""
         banco = f"\n\nPayment can be made to:\n{empresa.datos_bancarios}" if empresa.datos_bancarios else ""
         asunto = f"Funds request {ant.numero}{do} – {empresa.nombre}"
-        cuerpo = (f"{_saludo(nombre, 'en')}\n\nIn order to proceed with the operation{referencia}{do}, please find "
+        cuerpo = (f"{_saludo(ant.cliente, 'en')}\n\nIn order to proceed with the operation{referencia}{do}, please find "
                   f"attached funds request {ant.numero} for {_moneda_en(ant.total, ant.moneda or 'COP')}{limite}.{banco}{pie}\n\n"
                   "Kindly send us the proof of payment by replying to this email.\n\nBest regards,")
         return asunto, cuerpo
@@ -136,7 +132,7 @@ def _textos_anticipo(ant, idioma):
     banco = f"\n\nPuede realizar la consignación a:\n{empresa.datos_bancarios}" if empresa.datos_bancarios else ""
     asunto = f"Solicitud de fondos {ant.numero}{do} – {empresa.nombre}"
     cuerpo = (
-        f"{_saludo(nombre, 'es')}\n\n"
+        f"{_saludo(ant.cliente, 'es')}\n\n"
         f"Reciba un cordial saludo. Para dar continuidad a la operación{referencia}{do}, adjuntamos la "
         f"solicitud de fondos {ant.numero} por valor de {moneda(ant.total, ant.moneda or 'COP')}{limite}.{banco}{pie}\n\n"
         "Le agradecemos enviarnos el soporte de pago respondiendo a este correo.\n\n"
@@ -149,20 +145,22 @@ def _textos_cumpleanos(cliente, idioma):
     from ..models import CUMPLE_ASUNTO_EN, CUMPLE_MENSAJE_EN
 
     empresa = Empresa.actual()
-    datos = {"nombre": cliente.nombre_saludo, "empresa": empresa.nombre, "cliente": cliente.razon_social}
+    nombre = cliente.nombre_saludo
+    if idioma == "en":  # 'Dear Mr. Abrahan,' → 'Mr. Abrahan'
+        nombre = saludo_contacto(cliente, "en").removeprefix("Dear ").removesuffix(",").removesuffix(" team")
+    datos = {"nombre": nombre, "empresa": empresa.nombre, "cliente": cliente.razon_social}
     if idioma == "en":
         return _rellenar(CUMPLE_ASUNTO_EN, **datos), _rellenar(CUMPLE_MENSAJE_EN, **datos)
     return _rellenar(empresa.cumple_asunto, **datos), _rellenar(empresa.cumple_mensaje, **datos)
 
 
-def _textos_libre(nombre, idioma, asunto=""):
+def _textos_libre(contacto, idioma, asunto=""):
     cierre = "Best regards," if idioma == "en" else "Cordial saludo,"
-    return asunto, f"{_saludo(nombre, idioma)}\n\n\n\n{cierre}"
+    return asunto, f"{_saludo(contacto, idioma)}\n\n\n\n{cierre}"
 
 
 def _textos_solicitud(proveedor, cot, idioma):
     empresa = Empresa.actual()
-    saludo = _primer_nombre(proveedor.contacto_nombre)
     datos = []
     if cot:
         etiquetas_en = {"Origen": "Origin", "Destino": "Destination", "Modalidad": "Mode", "Incoterm": "Incoterm",
@@ -186,7 +184,7 @@ def _textos_solicitud(proveedor, cot, idioma):
             "- Origin:\n- Destination:\n- Port / airport of loading:\n- Port / airport of discharge:\n"
             "- Commodity:\n- Weight / volume:\n- Incoterm:\n\n")
         asunto = "Rate request" + (f" – {cot.origen} to {cot.destino}" if cot and cot.origen and cot.destino else "") + f" – {empresa.nombre}"
-        cuerpo = (f"{_saludo(saludo or 'partner', 'en')}\n\nGood day. We kindly request your best rates for the following shipment:\n\n"
+        cuerpo = (f"{_saludo(proveedor, 'en')}\n\nGood day. We kindly request your best rates for the following shipment:\n\n"
                   f"{bloque}Please include validity, transit time, free days and any local charges.\n\n"
                   "Thank you in advance for your prompt reply.\n\nBest regards,")
         return asunto, cuerpo
@@ -194,7 +192,7 @@ def _textos_solicitud(proveedor, cot, idioma):
         "- Origen:\n- Destino:\n- Puerto / aeropuerto de origen:\n- Puerto / aeropuerto de destino:\n"
         "- Mercancía:\n- Peso / volumen:\n- Incoterm:\n\n")
     asunto = "Solicitud de tarifa" + (f" – {cot.origen} → {cot.destino}" if cot and cot.origen and cot.destino else "") + f" – {empresa.nombre}"
-    cuerpo = (f"{_saludo(saludo, 'es')}\n\nReciba un cordial saludo. Le agradecemos cotizarnos la siguiente operación:\n\n"
+    cuerpo = (f"{_saludo(proveedor, 'es')}\n\nReciba un cordial saludo. Le agradecemos cotizarnos la siguiente operación:\n\n"
               f"{bloque}Por favor indíquenos vigencia, tiempo de tránsito, días libres y gastos adicionales si aplican.\n\n"
               "Quedamos atentos.\n\nCordial saludo,")
     return asunto, cuerpo
@@ -214,9 +212,8 @@ def textos(correo, idioma):
         cot = db.session.get(Cotizacion, correo.ref_id) if correo.ref_id else None
         return _textos_solicitud(correo.proveedor, cot, idioma)
     if correo.proveedor:
-        return _textos_libre(_primer_nombre(correo.proveedor.contacto_nombre), idioma, correo.asunto)
-    nombre = correo.cliente.nombre_saludo if correo.cliente else ""
-    return _textos_libre(nombre, idioma, correo.asunto)
+        return _textos_libre(correo.proveedor, idioma, correo.asunto)
+    return _textos_libre(correo.cliente, idioma, correo.asunto)
 
 
 def cambiar_idioma(correo, idioma):
@@ -248,7 +245,7 @@ def borrador_cumpleanos(cliente):
 
 def borrador_libre_proveedor(proveedor):
     idioma = idioma_preferido(proveedor)
-    asunto, cuerpo = _textos_libre(_primer_nombre(proveedor.contacto_nombre), idioma)
+    asunto, cuerpo = _textos_libre(proveedor, idioma)
     correo = Correo(proveedor=proveedor, tipo="proveedor", plantilla="libre", idioma=idioma,
                     para=proveedor.email or "", cc=proveedor.email_cc or "", asunto=asunto, cuerpo=cuerpo)
     db.session.add(correo)
@@ -258,7 +255,7 @@ def borrador_libre_proveedor(proveedor):
 
 def borrador_libre(cliente):
     idioma = idioma_preferido(cliente)
-    asunto, cuerpo = _textos_libre(cliente.nombre_saludo, idioma)
+    asunto, cuerpo = _textos_libre(cliente, idioma)
     return _crear(cliente, "libre", asunto, cuerpo, idioma=idioma)
 
 

@@ -573,3 +573,15 @@ def test_do_sigue_consecutivo_entre_anios(cliente_http):
         db.session.add(Anticipo(numero=f"SF-{date.today().year - 1}-0012", cliente_id=cli.id))
         db.session.commit()
         assert numero_sf() == f"SF-{date.today().year}-0013"
+
+
+def test_saludo_formal():
+    from app.models import Cliente, Proveedor, saludo_contacto
+
+    c = Cliente(razon_social="Solinoff SAS", contacto_nombre="abrahan pérez", tratamiento="Sr.")
+    assert saludo_contacto(c) == "Buen día, Sr. Abrahan:"
+    assert saludo_contacto(c, "en") == "Dear Mr. Abrahan,"
+    assert c.nombre_saludo == "Sr. Abrahan"
+    sin = Cliente(razon_social="MODALUX INC")
+    assert saludo_contacto(sin) == "Buen día, señores MODALUX INC:"
+    assert saludo_contacto(Proveedor(nombre="MSC", contacto_nombre="Laura", tratamiento="Sra."), "en") == "Dear Ms. Laura,"

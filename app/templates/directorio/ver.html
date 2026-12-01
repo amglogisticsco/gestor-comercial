@@ -67,7 +67,7 @@
 
   <div>
     <div class="tarjeta"><div class="tarjeta-cab"><h2>Contacto</h2></div><div class="tarjeta-cuerpo"><dl class="datos">
-      <dt>Nombre</dt><dd>{{ p.contacto_nombre or '—' }}{% if p.cargo %}<div class="small muted">{{ p.cargo }}</div>{% endif %}</dd>
+      <dt>Nombre</dt><dd>{% if p.tratamiento and p.contacto_nombre %}{{ p.tratamiento }} {% endif %}{{ p.contacto_nombre or '—' }}{% if p.cargo %}<div class="small muted">{{ p.cargo }}</div>{% endif %}</dd>
       <dt>Correo</dt><dd>{% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% else %}—{% endif %}</dd>
       {% if p.email_cc %}<dt>En copia</dt><dd>{{ p.email_cc }}</dd>{% endif %}
       <dt>Celular</dt><dd>{{ p.telefono or '—' }}</dd>

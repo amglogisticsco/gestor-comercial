@@ -10,7 +10,7 @@ from . import obtener
 
 bp = Blueprint("directorio", __name__, url_prefix="/directorio")
 
-CAMPOS = ["nombre", "nit", "contacto_nombre", "cargo", "email", "email_cc", "telefono", "telefono_empresa",
+CAMPOS = ["nombre", "nit", "tratamiento", "contacto_nombre", "cargo", "email", "email_cc", "telefono", "telefono_empresa",
           "ciudad", "pais", "web", "red", "cobertura", "servicios_ofrecidos", "notas"]
 
 

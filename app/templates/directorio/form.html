@@ -27,7 +27,8 @@
     <div class="c-12"><label>Cobertura <span class="opc">(países, puertos o rutas)</span></label><input type="text" name="cobertura" value="{{ p.cobertura or '' }}" placeholder="China (Shanghái, Ningbo), Panamá, Trinidad y Tobago…"></div>
   </div></div>
   <div class="seccion-form"><h3>Contacto</h3><div class="form-grid">
-    <div class="c-6"><label>Nombre del contacto</label><input type="text" name="contacto_nombre" value="{{ p.contacto_nombre or '' }}"></div>
+    <div class="c-2"><label>Tratamiento</label><select name="tratamiento"><option value="">—</option>{% for t in tratamientos %}<option {{ 'selected' if t == p.tratamiento }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="c-4"><label>Nombre del contacto</label><input type="text" name="contacto_nombre" value="{{ p.contacto_nombre or '' }}"></div>
     <div class="c-6"><label>Cargo</label><input type="text" name="cargo" value="{{ p.cargo or '' }}"></div>
     <div class="c-6"><label>Correo</label><input type="email" name="email" value="{{ p.email or '' }}"><div class="ayuda">A este correo se envían las solicitudes de tarifa.</div></div>
     <div class="c-6"><label>Celular / WhatsApp</label><input type="text" name="telefono" value="{{ p.telefono or '' }}"></div>

@@ -24,7 +24,8 @@
   <div class="seccion-form">
     <h3>Contacto principal</h3>
     <div class="form-grid">
-      <div class="c-6"><label>Nombre del contacto</label><input type="text" name="contacto_nombre" value="{{ cliente.contacto_nombre or '' }}"></div>
+      <div class="c-2"><label>Tratamiento</label><select name="tratamiento"><option value="">—</option>{% for t in tratamientos %}<option {{ 'selected' if t == cliente.tratamiento }}>{{ t }}</option>{% endfor %}</select></div>
+      <div class="c-4"><label>Nombre del contacto</label><input type="text" name="contacto_nombre" value="{{ cliente.contacto_nombre or '' }}"></div>
       <div class="c-6"><label>Cargo <span class="opc">(opcional)</span></label><input type="text" name="cargo" value="{{ cliente.cargo or '' }}"></div>
       <div class="c-6"><label>Correo</label><input type="email" name="email" value="{{ cliente.email or '' }}"><div class="ayuda">A este correo se envían cotizaciones, anticipos y saludos.</div></div>
       <div class="c-6"><label>Celular / WhatsApp del contacto</label><input type="text" name="telefono" value="{{ cliente.telefono or '' }}" placeholder="+57 310 000 0000"></div>

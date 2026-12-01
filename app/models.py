@@ -19,6 +19,26 @@ ESTADOS_COTIZACION = {
     "reemplazada": "Reemplazada",
 }
 ROLES = {"admin": "Administrador", "usuario": "Usuario"}
+TRATAMIENTOS = ["Sr.", "Sra.", "Dr.", "Dra.", "Ing."]
+_TRATAMIENTO_EN = {"Sr.": "Mr.", "Sra.": "Ms.", "Dr.": "Dr.", "Dra.": "Dr."}
+
+
+def saludo_contacto(contacto, idioma="es"):
+    """'Buen día, Sr. Abrahan:' / 'Dear Mr. Abrahan,'. Sin contacto: 'Señores EMPRESA'."""
+    nombre_contacto = (getattr(contacto, "contacto_nombre", "") or "").strip()
+    empresa = (getattr(contacto, "razon_social", None) or getattr(contacto, "nombre", "") or "").strip()
+    trat = (getattr(contacto, "tratamiento", "") or "").strip()
+    if nombre_contacto:
+        nombre = nombre_contacto.split()[0].capitalize()
+        if idioma == "en":
+            trat_en = _TRATAMIENTO_EN.get(trat, "")
+            return f"Dear {trat_en + ' ' if trat_en else ''}{nombre},"
+        return f"Buen día, {trat + ' ' if trat else ''}{nombre}:"
+    if idioma == "en":
+        return f"Dear {empresa} team," if empresa else "Dear Sir or Madam,"
+    return f"Buen día, señores {empresa}:" if empresa else "Buen día:"
+
+
 ESTADOS_DO = {"abierto": "Abierto", "en_proceso": "En proceso", "cerrado": "Cerrado", "anulado": "Anulado"}
 ESTADOS_ANTICIPO = {"pendiente": "Pendiente", "enviada": "Enviada", "pagada": "Pagada", "anulada": "Anulada"}
 TIPOS_OPERACION = ["Importación", "Exportación", "Zona Franca", "OTM", "DTA", "Proceso de aduana", "Etiquetado", "Nacional"]
@@ -109,6 +129,7 @@ class Cliente(db.Model):
     codigo = db.Column(db.String(20), default="")  # CLI-0001
     razon_social = db.Column(db.String(160), nullable=False)
     nit = db.Column(db.String(40), default="")
+    tratamiento = db.Column(db.String(10), default="")  # Sr., Sra., Dr.…
     contacto_nombre = db.Column(db.String(120), default="")
     cargo = db.Column(db.String(80), default="")
     email = db.Column(db.String(160), default="")
@@ -131,8 +152,10 @@ class Cliente(db.Model):
 
     @property
     def nombre_saludo(self):
+        """'Sr. Abrahan' (con tratamiento si lo tiene)."""
         base = (self.contacto_nombre or self.razon_social or "").strip()
-        return base.split()[0].capitalize() if base else ""
+        nombre = base.split()[0].capitalize() if base else ""
+        return f"{self.tratamiento} {nombre}" if self.tratamiento and self.contacto_nombre and nombre else nombre
 
     @property
     def es_exterior(self):
@@ -188,6 +211,7 @@ class Proveedor(db.Model):
     nombre = db.Column(db.String(160), nullable=False)
     tipo = db.Column(db.String(40), default="Otro")
     nit = db.Column(db.String(40), default="")
+    tratamiento = db.Column(db.String(10), default="")
     contacto_nombre = db.Column(db.String(120), default="")
     cargo = db.Column(db.String(80), default="")
     email = db.Column(db.String(160), default="")

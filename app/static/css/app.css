@@ -272,3 +272,4 @@ details.fusionar > summary::-webkit-details-marker { display: none; }
 .do-vinculo svg { width: 18px; height: 18px; color: var(--alerta, #D99A00); }
 .do-vinculo .badge { margin-left: auto; }
 .b-emitido { background: var(--ok-suave); color: var(--ok); }
+[name=codigo_iata]::placeholder { text-transform: none; }

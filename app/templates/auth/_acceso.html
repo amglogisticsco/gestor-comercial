@@ -9,7 +9,7 @@
   <title>{% block titulo %}{% endblock %}</title>
   <link rel="icon" href="{{ url_for('configuracion.logo') }}">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=version_css) }}">
   <style>
     :root { --marca: {{ emp.color or '#373435' }}; --marca-2: #1f1d1e; --acento: {{ emp.color_acento or '#ED3237' }}; }
     .acceso .tarjeta { border-top: 4px solid var(--acento); }

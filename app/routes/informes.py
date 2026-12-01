@@ -5,6 +5,7 @@ from datetime import date
 from flask import Blueprint, render_template, request
 
 from ..models import Cotizacion, Operacion
+from .usuarios import con_finanzas
 
 bp = Blueprint("informes", __name__, url_prefix="/informes")
 
@@ -12,6 +13,7 @@ MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "
 
 
 @bp.route("/")
+@con_finanzas
 def inicio():
     hoy = date.today()
     anio = request.args.get("anio", type=int) or hoy.year

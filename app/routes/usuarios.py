@@ -10,6 +10,16 @@ from . import obtener
 bp = Blueprint("usuarios", __name__)
 
 
+def con_finanzas(vista):
+    """Rentabilidad e informes: administrador o usuarios con el permiso."""
+    @wraps(vista)
+    def envoltura(*args, **kwargs):
+        if not current_user.ve_finanzas:
+            abort(403)
+        return vista(*args, **kwargs)
+    return envoltura
+
+
 def solo_admin(vista):
     @wraps(vista)
     def envoltura(*args, **kwargs):
@@ -62,6 +72,7 @@ def editar(ident=None):
             usuario.cargo = request.form.get("cargo", "").strip()
             usuario.telefono = request.form.get("telefono", "").strip()
             usuario.rol, usuario.activo = rol, activo
+            usuario.permiso_finanzas = request.form.get("permiso_finanzas") == "1"
             if clave:
                 usuario.set_password(clave)
             if not usuario.id:

@@ -19,6 +19,8 @@
     <div class="c-4"><label>Estado</label><select name="activo"><option value="1" {{ 'selected' if u.activo }}>Activo</option><option value="0" {{ 'selected' if not u.activo }}>Desactivado</option></select></div>
     <div class="c-4"><label>{{ 'Nueva contraseña' if u.id else 'Contraseña' }} {% if u.id %}<span class="opc">(déjala vacía para no cambiarla)</span>{% endif %}</label>
       <input type="password" name="clave" minlength="8" autocomplete="new-password" {{ 'required' if not u.id }}></div>
+    <div class="c-12"><label class="check"><input type="checkbox" name="permiso_finanzas" value="1" {{ 'checked' if u.permiso_finanzas or u.es_admin }} {{ 'disabled' if u.es_admin }}> Puede ver la rentabilidad de los DO y los informes</label>
+      <div class="ayuda">{{ 'Los administradores siempre la ven.' if u.es_admin else 'Sin este permiso, el usuario no ve ingresos, costos, utilidad ni el menú Informes.' }}</div></div>
     <div class="c-12 ayuda">Desactivar a alguien le quita el acceso sin borrar su historial.</div>
   </div></div>
   <div class="pie-form"><a class="btn" href="{{ url_for('usuarios.lista') }}">Cancelar</a><button class="btn btn-primario" type="submit">Guardar usuario</button></div>

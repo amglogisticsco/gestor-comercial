@@ -62,11 +62,17 @@ class Usuario(UserMixin, db.Model):
     telefono = db.Column(db.String(60), default="")
     rol = db.Column(db.String(20), default="usuario")  # admin | usuario
     activo = db.Column(db.Boolean, default=True)
+    permiso_finanzas = db.Column(db.Boolean, default=False)  # ver rentabilidad e informes
     creado = db.Column(db.DateTime, default=datetime.now)
 
     @property
     def es_admin(self):
         return self.rol == "admin"
+
+    @property
+    def ve_finanzas(self):
+        """El administrador siempre; los demás, solo si se les dio el permiso."""
+        return self.es_admin or bool(self.permiso_finanzas)
 
     @property
     def is_active(self):  # Flask-Login: un usuario desactivado no puede entrar

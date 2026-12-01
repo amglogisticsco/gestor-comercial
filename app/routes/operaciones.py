@@ -15,6 +15,7 @@ from .. import db
 from ..models import (CATEGORIAS_DOCUMENTO, ESTADOS_DO, MODALIDADES, TIPOS_OPERACION, ArchivoDO, Cliente, Cotizacion,
                       Operacion, espacio_usado, numero_do)
 from ..services import carpeta
+from .usuarios import con_finanzas
 from . import a_fecha, a_numero, obtener
 
 bp = Blueprint("operaciones", __name__, url_prefix="/do")
@@ -180,6 +181,7 @@ def guardar_seguimiento(ident):
 # ----------------------------------------------------------------- Rentabilidad
 
 @bp.route("/<int:ident>/movimientos", methods=["POST"])
+@con_finanzas
 def agregar_movimiento(ident):
     from ..models import MovimientoDO, Proveedor
 
@@ -203,6 +205,7 @@ def agregar_movimiento(ident):
 
 
 @bp.route("/<int:ident>/movimientos/cotizacion", methods=["POST"])
+@con_finanzas
 def ingresos_de_cotizacion(ident):
     """Trae como ingresos los servicios de la cotización (sin IVA)."""
     from ..models import MovimientoDO
@@ -219,6 +222,7 @@ def ingresos_de_cotizacion(ident):
 
 
 @bp.route("/<int:ident>/movimientos/<int:mid>/<accion>", methods=["POST"])
+@con_finanzas
 def cambiar_movimiento(ident, mid, accion):
     from ..models import MovimientoDO
 
@@ -232,6 +236,7 @@ def cambiar_movimiento(ident, mid, accion):
 
 
 @bp.route("/<int:ident>/trm", methods=["POST"])
+@con_finanzas
 def guardar_trm(ident):
     do = obtener(Operacion, ident)
     do.trm_utilidad = a_numero(request.form.get("trm"), 0)

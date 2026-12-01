@@ -93,6 +93,7 @@
       {% else %}<div class="vacio">Sin solicitudes de fondos para este DO.</div>{% endif %}
     </div>
 
+    {% if current_user.ve_finanzas %}
     {% set res, total = do.rentabilidad() %}
     <div class="tarjeta" id="rentabilidad">
       <div class="tarjeta-cab"><h2>Rentabilidad</h2>
@@ -139,6 +140,7 @@
         <button class="btn btn-primario" type="submit">{{ icono('mas') }} Agregar</button>
       </form>
     </div>
+    {% endif %}
 
     <div class="tarjeta" id="documentos">
       <div class="tarjeta-cab"><h2>Documentos</h2>
@@ -193,8 +195,10 @@
 <script>
 // En los ingresos no se elige proveedor (el tercero es el cliente)
 const movTipo = document.getElementById('mov-tipo'), movProv = document.getElementById('mov-prov');
-const ajustarMov = () => { movProv.style.display = movTipo.value === 'ingreso' ? 'none' : ''; };
-movTipo.addEventListener('change', ajustarMov); ajustarMov();
+if (movTipo) {
+  const ajustarMov = () => { movProv.style.display = movTipo.value === 'ingreso' ? 'none' : ''; };
+  movTipo.addEventListener('change', ajustarMov); ajustarMov();
+}
 document.getElementById('copiar-carpeta').addEventListener('click', e => {
   const texto = document.getElementById('nombre-carpeta').textContent, b = e.currentTarget, antes = b.innerHTML;
   const listo = () => { b.textContent = '✓ Copiado'; setTimeout(() => b.innerHTML = antes, 1600); };

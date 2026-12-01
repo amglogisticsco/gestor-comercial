@@ -176,6 +176,25 @@ def test_usuarios_y_permisos(cliente_http):
     assert c.get("/configuracion/").status_code == 403
     assert c.get("/usuarios/").status_code == 403
     assert c.get("/cotizaciones/nueva").status_code == 200
+    # Sin el permiso de finanzas no ve informes ni la rentabilidad del DO
+    assert "Informes</a>" not in r.get_data(as_text=True)
+    assert c.get("/informes/").status_code == 403
+    with c.app.app_context():
+        from app.models import Operacion
+        cli = Cliente(razon_social="X")
+        db.session.add(cli)
+        db.session.commit()
+        op = Operacion(numero="DO-2026-0500", cliente_id=cli.id)
+        db.session.add(op)
+        db.session.commit()
+        op_id = op.id
+    assert 'id="rentabilidad"' not in c.get(f"/do/{op_id}").get_data(as_text=True)
+    assert c.post(f"/do/{op_id}/trm", data={"_csrf": csrf(c, f"/do/{op_id}"), "trm": "1"}).status_code == 403
+    with c.app.app_context():
+        db.session.get(Usuario, laura_id).permiso_finanzas = True
+        db.session.commit()
+    assert c.get("/informes/").status_code == 200
+    assert 'id="rentabilidad"' in c.get(f"/do/{op_id}").get_data(as_text=True)
     # Cambia su propia contraseña
     r = post(c, "/cuenta", {"nombre": "Laura Ríos", "clave_actual": "clave-laura",
                             "clave_nueva": "nueva-clave-1", "clave_confirmar": "nueva-clave-1"})

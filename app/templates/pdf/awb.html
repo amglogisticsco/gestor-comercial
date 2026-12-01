@@ -7,10 +7,8 @@
 {# Como el formato IATA: el número de cuenta es una casilla pequeña arriba a la derecha;
    el nombre y la dirección usan todo el ancho por debajo #}
 {% macro parte(titulo, titulo_cuenta, texto, cuenta, gris) -%}
-<table class="parte-t"><tr>
-  <td class="parte-tit"><span class="et">{{ titulo }}</span></td>
-  <td class="parte-cuenta{{ ' gris-c' if gris }}"><span class="et-c">{{ titulo_cuenta }}</span><div class="dato dato-c" style="margin-top:0">{{ v(cuenta) }}</div></td>
-</tr><tr><td colspan="2" class="parte-dato"><div class="dato">{{ v(texto) }}</div></td></tr></table>
+<div class="parte-cuenta{{ ' gris-c' if gris }}"><span class="et-c">{{ titulo_cuenta }}</span><div class="dato dato-c" style="margin-top:0">{{ v(cuenta) }}</div></div>
+<div class="parte-cont"><span class="et">{{ titulo }}</span><div class="dato">{{ v(texto) }}</div></div>
 {%- endmacro %}
 {% macro monto(valor) -%}{% if valor %}{{ '{:,.2f}'.format(valor) }}{% endif %}{%- endmacro %}
 <!doctype html>
@@ -37,11 +35,11 @@
   .copia { text-align: center; font-size: 10pt; margin-top: 2mm; letter-spacing: .03em; }
   .sin-borde-sup td { border-top: 0; }
   table.g td.parte { padding: 0; }
-  table.parte-t { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  table.parte-t td { border: 0; padding: .8mm 1.2mm; vertical-align: top; }
-  table.parte-t td.parte-tit { width: 54%; }
-  table.parte-t td.parte-cuenta { width: 46%; height: 8mm; border-left: .6pt solid #111; border-bottom: .6pt solid #111; }
-  table.parte-t td.parte-dato { padding-top: .3mm; }
+  /* La casilla de cuenta flota arriba a la derecha; el nombre y la dirección la rodean y usan todo el ancho */
+  .parte-cuenta { float: right; width: 34%; height: 7.5mm; border-left: .6pt solid #111; border-bottom: .6pt solid #111; padding: .6mm 1mm; margin: 0 0 .8mm 1.5mm; }
+  .parte-cont { padding: .8mm 1.2mm; }
+  /* Letra más compacta para embarcador / consignatario: caben datos largos */
+  .parte-cont .dato { margin-top: .4mm; font-family: Helvetica, Arial, sans-serif; font-size: 7.6pt; line-height: 1.2; letter-spacing: -.05pt; }
   /* Reverso */
   .reverso { columns: 2; column-gap: 6mm; font-size: 5.4pt; line-height: 1.22; text-align: justify; white-space: pre-line; }
 </style>

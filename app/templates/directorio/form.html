@@ -22,8 +22,8 @@
     <div class="c-12 ayuda" id="ayuda-tipo"></div>
   </div></div>
   <div class="seccion-form" id="bloque-transportista"><h3 id="tit-transp">Aerolínea</h3><div class="form-grid">
-    <div class="c-3"><label id="lbl-codigo">Código IATA</label><input type="text" name="codigo_iata" value="{{ p.codigo_iata or '' }}" maxlength="4" style="text-transform:uppercase" placeholder="AV"></div>
-    <div class="c-3" id="bloque-prefijo"><label>Prefijo de guía (AWB)</label><input type="text" name="prefijo_awb" value="{{ p.prefijo_awb or '' }}" maxlength="3" inputmode="numeric" placeholder="134"></div>
+    <div class="c-3"><label id="lbl-codigo">Código IATA</label><input type="text" name="codigo_iata" value="{{ p.codigo_iata or '' }}" maxlength="4" style="text-transform:uppercase" placeholder="Ej.: AV"></div>
+    <div class="c-3" id="bloque-prefijo"><label>Prefijo de guía (AWB)</label><input type="text" name="prefijo_awb" value="{{ p.prefijo_awb or '' }}" maxlength="3" inputmode="numeric" placeholder="Ej.: 134"></div>
     <div class="c-6 ayuda" id="ayuda-transp" style="align-self:end"></div>
   </div></div>
   <div class="seccion-form" id="bloque-agente"><h3>Agente internacional</h3><div class="form-grid">
@@ -60,9 +60,10 @@ function actualizar() {
   document.getElementById('bloque-prefijo').style.display = aero ? '' : 'none';
   document.getElementById('tit-transp').textContent = aero ? 'Aerolínea' : 'Naviera';
   document.getElementById('lbl-codigo').textContent = aero ? 'Código IATA (2 letras)' : 'Código SCAC';
+  document.querySelector('[name=codigo_iata]').placeholder = aero ? 'Ej.: AV' : 'Ej.: MAEU';
   document.getElementById('ayuda-transp').textContent = aero
     ? 'Se usan en la guía aérea: el código va en «By first carrier» y el prefijo son los 3 primeros dígitos del número de guía.'
-    : 'Se muestra en el BL.';
+    : 'Código de 4 letras de la naviera (ej.: MAEU Maersk, MSCU MSC). Opcional.';
   document.getElementById('ayuda-tipo').textContent = ['Naviera', 'Aerolínea'].includes(tipo.value)
     ? 'Este proveedor sí aparece en la cotización del cliente (campo Naviera / Aerolínea).'
     : 'Proveedor interno: no aparece en la cotización que recibe el cliente.';

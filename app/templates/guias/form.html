@@ -166,9 +166,13 @@ document.querySelector('[name=master_id]').addEventListener('change', e => {
 <script>
 const $ = n => document.querySelector('[name=' + n + ']');
 function aNumero(v) {
-  v = String(v || '').trim().replace(/\s|\$/g, '');
-  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');
-  else if ((v.match(/\./g) || []).length > 1 || /^\d+\.\d{3}$/.test(v)) v = v.replace(/\./g, '');
+  // 6.309.504 · 6,309,504 · 1.250.000,50 · 1,250,000.50 · 2,5
+  v = String(v || '').replace(/[^\d,.\-]/g, '');
+  const comas = (v.match(/,/g) || []).length, puntos = (v.match(/\./g) || []).length;
+  if (comas && puntos) v = v.lastIndexOf(',') > v.lastIndexOf('.') ? v.replace(/\./g, '').replace(',', '.') : v.replace(/,/g, '');
+  else if (comas > 1) v = v.replace(/,/g, '');
+  else if (comas === 1) v = v.replace(',', '.');
+  else if (puntos > 1 || /^-?\d+\.\d{3}$/.test(v)) v = v.replace(/\./g, '');
   const n = parseFloat(v); return isNaN(n) ? 0 : n;
 }
 const f2 = n => n.toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2});

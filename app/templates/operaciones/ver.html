@@ -135,7 +135,7 @@
         <select name="proveedor_id" id="mov-prov"><option value="">Proveedor…</option>
           {% for tipo, grupo in proveedores|groupby('tipo') %}<optgroup label="{{ tipo }}">{% for p in grupo %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</optgroup>{% endfor %}</select>
         <select name="moneda" id="mov-moneda" style="width:86px" data-ingreso="{{ do.cotizacion.moneda if do.cotizacion else 'COP' }}">{% for mon in ['COP', 'USD', 'EUR'] %}<option {{ 'selected' if mon == 'COP' }}>{{ mon }}</option>{% endfor %}</select>
-        <input type="text" name="valor" placeholder="Valor" inputmode="decimal" required style="width:120px">
+        <input type="text" name="valor" placeholder="Valor" inputmode="decimal" required style="width:130px">
         <input type="text" name="factura" placeholder="N.º factura" style="width:120px">
         <button class="btn btn-primario" type="submit">{{ icono('mas') }} Agregar</button>
       </form>

@@ -56,6 +56,45 @@
   </main>
 </div>
 <script>
+  // Campos de valores: separación de miles automática (6309504 → 6.309.504; decimales con coma: 1.390,50)
+  (function () {
+    function formatear(texto) {
+      var limpio = String(texto).replace(/[^\d,]/g, '');
+      var partes = limpio.split(','), entero = partes[0].replace(/^0+(?=\d)/, '');
+      var miles = entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return partes.length > 1 ? miles + ',' + partes.slice(1).join('').slice(0, 4) : miles;
+    }
+    window.formatoMiles = function (n) { return formatear(String(n).replace('.', ',')); };
+    function esNumerico(el) {
+      return el.tagName === 'INPUT' && el.getAttribute('inputmode') === 'decimal' && !el.disabled && !el.hasAttribute('data-sin-formato');
+    }
+    function aplicar(el, enVivo) {
+      var v = el.value;
+      if (!v || /[^\d.,\s]/.test(v)) return;  // si trae otro formato (ej. US$ o -), se deja como está
+      var comas = (v.match(/,/g) || []).length, puntos = (v.match(/\./g) || []).length;
+      if (comas > 1) v = v.replace(/,/g, '').replace(/\./g, '');  // escribió comas de miles: 6,309,504
+      else if (enVivo && !comas && /\.$/.test(v)) v = v.slice(0, -1).replace(/\./g, '') + ',';  // un punto recién escrito = decimal (2.85 → 2,85)
+      else if (enVivo) v = v.replace(/\./g, '');  // mientras escribe, los demás puntos son los de miles
+      // Al salir del campo o al abrir la página: un punto decimal (1250.5) pasa a coma
+      else if (comas && puntos && v.lastIndexOf('.') > v.lastIndexOf(',')) v = v.replace(/,/g, '').replace('.', ',');
+      else if (puntos === 1 && !comas && !/\.\d{3}$/.test(v)) v = v.replace('.', ',');
+      else v = v.replace(/\./g, '');
+      var antes = el.selectionStart, alFinal = antes === el.value.length;
+      var digitosAntes = el.value.slice(0, antes || 0).replace(/[^\d,]/g, '').length;
+      var nuevo = formatear(v);
+      if (nuevo === el.value) return;
+      el.value = nuevo;
+      if (document.activeElement === el && alFinal) { el.setSelectionRange(nuevo.length, nuevo.length); }
+      else if (document.activeElement === el && antes !== null) {  // deja el cursor donde iba
+        var pos = 0, cuenta = 0;
+        while (pos < nuevo.length && cuenta < digitosAntes) { if (/[\d,]/.test(nuevo[pos])) cuenta++; pos++; }
+        el.setSelectionRange(pos, pos);
+      }
+    }
+    document.addEventListener('input', function (e) { if (esNumerico(e.target)) aplicar(e.target, true); }, true);
+    document.addEventListener('focusout', function (e) { if (esNumerico(e.target)) aplicar(e.target, false); }, true);
+    document.querySelectorAll('input[inputmode=decimal]').forEach(function (el) { if (esNumerico(el)) aplicar(el, false); });
+  })();
   // Si la página abre más abajo (#seccion), el aviso también se muestra flotante para que se vea
   (function () {
     var avisos = document.querySelectorAll('main > .alerta');

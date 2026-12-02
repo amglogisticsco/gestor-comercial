@@ -110,16 +110,20 @@ const MONEDA_ORIGEN = {{ (cot_origen.moneda if aviso_usd else '')|tojson }};
 const cuerpo = document.getElementById('items');
 const $ = n => document.querySelector('[name=' + n + ']');
 function aNumero(v) {
-  v = String(v || '').trim().replace(/\s|\$/g, '');
-  if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.');
-  else if ((v.match(/\./g) || []).length > 1 || /^\d+\.\d{3}$/.test(v)) v = v.replace(/\./g, '');
+  // 6.309.504 · 6,309,504 · 1.250.000,50 · 1,250,000.50 · 2,5
+  v = String(v || '').replace(/[^\d,.\-]/g, '');
+  const comas = (v.match(/,/g) || []).length, puntos = (v.match(/\./g) || []).length;
+  if (comas && puntos) v = v.lastIndexOf(',') > v.lastIndexOf('.') ? v.replace(/\./g, '').replace(',', '.') : v.replace(/,/g, '');
+  else if (comas > 1) v = v.replace(/,/g, '');
+  else if (comas === 1) v = v.replace(',', '.');
+  else if (puntos > 1 || /^-?\d+\.\d{3}$/.test(v)) v = v.replace(/\./g, '');
   const n = parseFloat(v); return isNaN(n) ? 0 : n;
 }
 const cop = n => '$ ' + Math.round(n).toLocaleString('es-CO');
 const enDolares = () => $('moneda').value === 'USD';
 const redondear = n => enDolares() ? Math.round(n * 100) / 100 : Math.round(n);
 const fmt = n => enDolares() ? usd(n) : cop(n);
-const aCampo = n => enDolares() ? String(Math.round(n * 100) / 100).replace('.', ',') : String(Math.round(n));
+const aCampo = n => window.formatoMiles(enDolares() ? Math.round(n * 100) / 100 : Math.round(n));
 const usd = n => 'US$ ' + n.toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 function recalcular() {
   const cif = ['fob','flete','seguro','otros_cif'].reduce((s, k) => s + aNumero($(k).value), 0);
@@ -177,7 +181,7 @@ function convertir() {
   const trm = aNumero($('trm').value), usdSel = enDolares();
   cuerpo.querySelectorAll('[name=item_valor][data-origen]').forEach(v => {
     const origen = parseFloat(v.dataset.origen);
-    if (!v.dataset.manual) v.value = usdSel ? aCampo(origen) : (trm ? Math.round(origen * trm) : 0);
+    if (!v.dataset.manual) v.value = usdSel ? aCampo(origen) : (trm ? aCampo(origen * trm) : 0);
   });
   cuerpo.querySelectorAll('.nota-trm').forEach(n => n.style.display = usdSel ? 'none' : '');
   const espejoB = document.getElementById('bloque-espejo');

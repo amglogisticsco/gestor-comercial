@@ -134,7 +134,7 @@
         <datalist id="lista-conceptos">{% for c in conceptos %}<option value="{{ c }}">{% endfor %}</datalist>
         <select name="proveedor_id" id="mov-prov"><option value="">Proveedor…</option>
           {% for tipo, grupo in proveedores|groupby('tipo') %}<optgroup label="{{ tipo }}">{% for p in grupo %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</optgroup>{% endfor %}</select>
-        <select name="moneda" style="width:86px">{% for mon in ['COP', 'USD', 'EUR'] %}<option {{ 'selected' if mon == (do.cotizacion.moneda if do.cotizacion else 'COP') }}>{{ mon }}</option>{% endfor %}</select>
+        <select name="moneda" id="mov-moneda" style="width:86px" data-ingreso="{{ do.cotizacion.moneda if do.cotizacion else 'COP' }}">{% for mon in ['COP', 'USD', 'EUR'] %}<option {{ 'selected' if mon == 'COP' }}>{{ mon }}</option>{% endfor %}</select>
         <input type="text" name="valor" placeholder="Valor" inputmode="decimal" required style="width:120px">
         <input type="text" name="factura" placeholder="N.º factura" style="width:120px">
         <button class="btn btn-primario" type="submit">{{ icono('mas') }} Agregar</button>
@@ -196,8 +196,11 @@
 // En los ingresos no se elige proveedor (el tercero es el cliente)
 const movTipo = document.getElementById('mov-tipo'), movProv = document.getElementById('mov-prov');
 if (movTipo) {
+  const movMoneda = document.getElementById('mov-moneda');
   const ajustarMov = () => { movProv.style.display = movTipo.value === 'ingreso' ? 'none' : ''; };
-  movTipo.addEventListener('change', ajustarMov); ajustarMov();
+  // Costos: normalmente se pagan en pesos; ingresos: la moneda de la cotización
+  movTipo.addEventListener('change', () => { ajustarMov(); movMoneda.value = movTipo.value === 'ingreso' ? movMoneda.dataset.ingreso : 'COP'; });
+  ajustarMov();
 }
 document.getElementById('copiar-carpeta').addEventListener('click', e => {
   const texto = document.getElementById('nombre-carpeta').textContent, b = e.currentTarget, antes = b.innerHTML;

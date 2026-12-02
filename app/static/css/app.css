@@ -318,3 +318,6 @@ details.fusionar > summary::-webkit-details-marker { display: none; }
 .bh-pista { background: #F1F4F8; border-radius: 4px; height: 14px; overflow: hidden; }
 .bh-barra { display: block; height: 100%; background: #3E6FB0; border-radius: 0 4px 4px 0; }
 .bh-valor { text-align: right; font-weight: 600; }
+.avisos-flotantes { position: fixed; top: 16px; right: 16px; z-index: 50; max-width: 420px; cursor: pointer; transition: opacity .4s; }
+.avisos-flotantes .alerta { box-shadow: 0 8px 24px rgba(20, 30, 45, .18); margin-bottom: 8px; }
+.avisos-flotantes.ocultar { opacity: 0; pointer-events: none; }

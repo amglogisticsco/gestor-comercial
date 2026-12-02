@@ -56,6 +56,16 @@
   </main>
 </div>
 <script>
+  // Si la página abre más abajo (#seccion), el aviso también se muestra flotante para que se vea
+  (function () {
+    var avisos = document.querySelectorAll('main > .alerta');
+    if (!location.hash || !avisos.length) return;
+    var caja = document.createElement('div'); caja.className = 'avisos-flotantes';
+    avisos.forEach(function (a) { caja.appendChild(a.cloneNode(true)); });
+    document.body.appendChild(caja);
+    setTimeout(function () { caja.classList.add('ocultar'); }, 6000);
+    caja.addEventListener('click', function () { caja.remove(); });
+  })();
   document.querySelectorAll('[data-confirmar]').forEach(function (el) {
     el.addEventListener('click', function (ev) { if (!confirm(el.dataset.confirmar)) ev.preventDefault(); });
   });

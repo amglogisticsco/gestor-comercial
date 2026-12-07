@@ -47,7 +47,7 @@
           <span class="hito-punto"></span>
           <span class="hito-nombre">{{ nombre }}</span>
           <input type="date" name="fecha_{{ clave }}" value="{{ h.fecha.isoformat() if h and h.fecha }}" title="Fecha en que se cumplió">
-          <input type="text" name="nota_{{ clave }}" value="{{ h.nota if h else '' }}" placeholder="{{ {'booking': 'N.º de booking / reserva', 'salida': 'Buque o vuelo', 'arribo': 'Puerto / aeropuerto', 'aduana': 'Levante, DEX…', 'entrega': 'Recibió…'}.get(clave, 'Nota') }}">
+          <input type="text" name="nota_{{ clave }}" value="{{ h.nota if h else '' }}" placeholder="{{ {'booking': 'N.º de booking / reserva', 'retiro': 'Contenedor / patio', 'recibido': 'Lugar / bodega', 'transporte': 'Transportadora / placa', 'puerto': 'Puerto / terminal', 'aduana': 'DEX, levante…', 'antinarcoticos': 'Resultado', 'embarque': 'Buque', 'salida': 'Buque / viaje o vuelo', 'arribo': 'Puerto / aeropuerto', 'liberacion': 'Liberó…', 'levante': 'N.º de levante', 'devolucion': 'Patio', 'entrega': 'Recibió…'}.get(clave, 'Nota') }}">
         </li>{% endfor %}
       </ol>
       <div class="pie-form" style="justify-content:space-between">

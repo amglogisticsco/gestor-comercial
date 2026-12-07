@@ -801,7 +801,7 @@ def test_seguimiento_y_recordatorios(cliente_http):
                                              "fecha_salida": date.today().isoformat(), "nota_salida": "MSC ANNA",
                                              "accion": "correo"}, desde=f"/do/{ident}")
     html = r.get_data(as_text=True)
-    assert "Revisar y enviar" in html and "Buen día, Sr. Abrahan" in html and "✔ Zarpe" in html and "○ Arribo a destino" in html
+    assert "Revisar y enviar" in html and "Buen día, Sr. Abrahan" in html and "✔ Zarpe en origen" in html and "○ Llegada a puerto en Colombia" in html
     with c.app.app_context():
         assert db.session.get(Operacion, ident).estado == "en_proceso"
         assert Correo.query.filter_by(tipo="seguimiento").one().estado == "borrador"

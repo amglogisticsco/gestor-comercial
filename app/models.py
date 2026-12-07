@@ -741,7 +741,10 @@ class Operacion(db.Model):
     def etapas(self):
         """[(clave, nombre_es, nombre_en, hito o None)] según la modalidad."""
         por_clave = {h.clave: h for h in self.hitos}
-        nombres = HITOS_AEREO if self.es_aereo else HITOS_MARITIMO
+        if self.tipo_operacion == "Importación":
+            nombres = HITOS_IMPO_AEREO if self.es_aereo else HITOS_IMPO_MARITIMO
+        else:
+            nombres = HITOS_AEREO if self.es_aereo else HITOS_MARITIMO
         return [(k, es, en, por_clave.get(k)) for k, es, en in nombres]
 
     def hito_hecho(self, clave):
@@ -1052,18 +1055,52 @@ class ArchivoCorreo(db.Model):
         return Path(current_app.config["UPLOAD_DIR"]) / self.archivo
 
 
+# Etapas del proceso en orden. Las claves "booking", "recibido", "salida", "arribo", "aduana" y "entrega"
+# se conservan de la versión anterior para no perder lo ya registrado.
 HITOS_MARITIMO = [("booking", "Booking confirmado", "Booking confirmed"),
-                  ("recibido", "Carga recibida / cargue", "Cargo received / loaded"),
+                  ("retiro", "Retiro de la unidad (contenedor)", "Empty container picked up"),
+                  ("recibido", "Cargue", "Cargo loaded"),
+                  ("transporte", "Transporte terrestre", "Inland transport"),
+                  ("puerto", "Entrega en puerto", "Delivered at port"),
+                  ("aduana", "Trámite aduanero", "Customs clearance"),
+                  ("antinarcoticos", "Revisión antinarcóticos", "Anti-narcotics inspection"),
+                  ("embarque", "Embarque", "Loaded on board"),
                   ("salida", "Zarpe", "Vessel departed"),
-                  ("arribo", "Arribo a destino", "Arrived at destination"),
-                  ("aduana", "Trámite aduanero / levante", "Customs clearance"),
-                  ("entrega", "Entrega final", "Final delivery")]
+                  ("arribo", "Llegada a destino", "Arrived at destination"),
+                  ("liberacion", "Liberación en destino", "Released at destination"),
+                  ("entrega", "Entrega al cliente", "Delivered to consignee")]
 HITOS_AEREO = [("booking", "Reserva confirmada", "Booking confirmed"),
-               ("recibido", "Carga recibida en aerolínea", "Cargo received by airline"),
+               ("retiro", "Recogida de la carga", "Cargo picked up"),
+               ("transporte", "Transporte terrestre", "Inland transport"),
+               ("recibido", "Entrega en aerolínea", "Delivered to airline"),
+               ("aduana", "Trámite aduanero", "Customs clearance"),
+               ("antinarcoticos", "Revisión antinarcóticos", "Anti-narcotics inspection"),
                ("salida", "Salida del vuelo", "Flight departed"),
                ("arribo", "Llegada a destino", "Arrived at destination"),
-               ("aduana", "Trámite aduanero / levante", "Customs clearance"),
-               ("entrega", "Entrega final", "Final delivery")]
+               ("liberacion", "Liberación en destino", "Released at destination"),
+               ("entrega", "Entrega al cliente", "Delivered to consignee")]
+# Importación: la carga viene de afuera, el orden cambia
+HITOS_IMPO_MARITIMO = [("booking", "Booking / reserva en origen", "Booking confirmed at origin"),
+                       ("salida", "Zarpe en origen", "Vessel departed from origin"),
+                       ("arribo", "Llegada a puerto en Colombia", "Arrived at port in Colombia"),
+                       ("liberacion", "Liberación de documentos (naviera)", "Documents released by carrier"),
+                       ("aduana", "Trámite aduanero (declaración de importación)", "Customs entry filed"),
+                       ("antinarcoticos", "Inspección (DIAN / antinarcóticos)", "Customs / anti-narcotics inspection"),
+                       ("levante", "Levante", "Customs release"),
+                       ("retiro", "Retiro del contenedor del puerto", "Container picked up at port"),
+                       ("transporte", "Transporte terrestre", "Inland transport"),
+                       ("entrega", "Entrega al cliente", "Delivered to consignee"),
+                       ("devolucion", "Devolución del contenedor vacío", "Empty container returned")]
+HITOS_IMPO_AEREO = [("booking", "Reserva en origen", "Booking confirmed at origin"),
+                    ("salida", "Salida del vuelo en origen", "Flight departed from origin"),
+                    ("arribo", "Llegada a Colombia", "Arrived in Colombia"),
+                    ("liberacion", "Liberación de la guía (aerolínea)", "Air waybill released by airline"),
+                    ("aduana", "Trámite aduanero (declaración de importación)", "Customs entry filed"),
+                    ("antinarcoticos", "Inspección (DIAN / antinarcóticos)", "Customs / anti-narcotics inspection"),
+                    ("levante", "Levante", "Customs release"),
+                    ("retiro", "Retiro de la carga del depósito", "Cargo picked up at warehouse"),
+                    ("transporte", "Transporte terrestre", "Inland transport"),
+                    ("entrega", "Entrega al cliente", "Delivered to consignee")]
 
 
 class MovimientoDO(db.Model):

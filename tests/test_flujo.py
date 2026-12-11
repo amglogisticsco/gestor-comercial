@@ -597,13 +597,13 @@ def test_do_sigue_consecutivo_entre_anios(cliente_http):
 def test_saludo_formal():
     from app.models import Cliente, Proveedor, saludo_contacto
 
-    c = Cliente(razon_social="Solinoff SAS", contacto_nombre="abrahan pérez", tratamiento="Sr.")
-    assert saludo_contacto(c) == "Buen día, Sr. Abrahan:"
-    assert saludo_contacto(c, "en") == "Dear Mr. Abrahan,"
-    assert c.nombre_saludo == "Sr. Abrahan"
+    c = Cliente(razon_social="Solinoff SAS", contacto_nombre="ABRAHAN PÉREZ DE LA CRUZ", tratamiento="Sr.")
+    assert saludo_contacto(c) == "Buen día, Sr. Abrahan Pérez de la Cruz:"
+    assert saludo_contacto(c, "en") == "Dear Mr. Abrahan Pérez de la Cruz,"
+    assert c.nombre_saludo == "Sr. Abrahan Pérez de la Cruz"
     sin = Cliente(razon_social="MODALUX INC")
     assert saludo_contacto(sin) == "Buen día, señores MODALUX INC:"
-    assert saludo_contacto(Proveedor(nombre="MSC", contacto_nombre="Laura", tratamiento="Sra."), "en") == "Dear Ms. Laura,"
+    assert saludo_contacto(Proveedor(nombre="MSC", contacto_nombre="laura ríos", tratamiento="Sra."), "en") == "Dear Ms. Laura Ríos,"
 
 
 def test_editar_cliente_no_lo_desactiva(cliente_http):

@@ -23,13 +23,23 @@ TRATAMIENTOS = ["Sr.", "Sra.", "Dr.", "Dra.", "Ing."]
 _TRATAMIENTO_EN = {"Sr.": "Mr.", "Sra.": "Ms.", "Dr.": "Dr.", "Dra.": "Dr."}
 
 
+_PARTICULAS = {"de", "del", "la", "las", "los", "y", "da", "van", "von"}
+
+
+def nombre_formal(texto):
+    """'ABRAHAN GÓMEZ DE LA CRUZ' / 'abrahan gómez' → 'Abrahan Gómez de la Cruz'."""
+    palabras = (texto or "").split()
+    return " ".join(p.lower() if i and p.lower() in _PARTICULAS else p[:1].upper() + p[1:].lower()
+                    for i, p in enumerate(palabras))
+
+
 def saludo_contacto(contacto, idioma="es"):
-    """'Buen día, Sr. Abrahan:' / 'Dear Mr. Abrahan,'. Sin contacto: 'Señores EMPRESA'."""
+    """'Buen día, Sr. Abrahan Gómez:' / 'Dear Mr. Abrahan Gómez,'. Sin contacto: 'Señores EMPRESA'."""
     nombre_contacto = (getattr(contacto, "contacto_nombre", "") or "").strip()
     empresa = (getattr(contacto, "razon_social", None) or getattr(contacto, "nombre", "") or "").strip()
     trat = (getattr(contacto, "tratamiento", "") or "").strip()
     if nombre_contacto:
-        nombre = nombre_contacto.split()[0].capitalize()
+        nombre = nombre_formal(nombre_contacto)  # nombre y apellido: más formal
         if idioma == "en":
             trat_en = _TRATAMIENTO_EN.get(trat, "")
             return f"Dear {trat_en + ' ' if trat_en else ''}{nombre},"
@@ -162,10 +172,11 @@ class Cliente(db.Model):
 
     @property
     def nombre_saludo(self):
-        """'Sr. Abrahan' (con tratamiento si lo tiene)."""
-        base = (self.contacto_nombre or self.razon_social or "").strip()
-        nombre = base.split()[0].capitalize() if base else ""
-        return f"{self.tratamiento} {nombre}" if self.tratamiento and self.contacto_nombre and nombre else nombre
+        """'Sr. Abrahan Gómez' (nombre completo, con tratamiento si lo tiene)."""
+        if not (self.contacto_nombre or "").strip():
+            return (self.razon_social or "").strip()
+        nombre = nombre_formal(self.contacto_nombre)
+        return f"{self.tratamiento} {nombre}" if self.tratamiento else nombre
 
     @property
     def es_exterior(self):

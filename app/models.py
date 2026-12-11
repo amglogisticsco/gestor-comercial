@@ -118,7 +118,10 @@ class Empresa(db.Model):
     cot_siguiente = db.Column(db.Integer, default=1)
     do_siguiente = db.Column(db.Integer, default=1)  # para continuar el consecutivo de DO…
     do_anio = db.Column(db.Integer, nullable=True)  # …solo en el año en que se configuró
-    hija_numero = db.Column(db.String(12), default="do")  # guías hijas/BL hijos: "do" = N.º del DO, "consecutivo" = AMGA-0001  # para continuar la numeración del Excel
+    hija_numero = db.Column(db.String(12), default="do")
+    copia_correo = db.Column(db.String(300), default="")  # a dónde llega la copia de seguridad automática
+    copia_frecuencia = db.Column(db.String(12), default="")  # "" desactivada | semanal | quincenal | mensual
+    copia_ultima = db.Column(db.DateTime, nullable=True)  # guías hijas/BL hijos: "do" = N.º del DO, "consecutivo" = AMGA-0001  # para continuar la numeración del Excel
     catalogo_version = db.Column(db.Integer, default=0)  # el catálogo inicial se carga una sola vez
 
     @staticmethod

@@ -858,3 +858,29 @@ def test_informes(cliente_http):
     html = c.get("/informes/").get_data(as_text=True)
     assert "Clientes que más compran" in html and "Solinoff" in html and "Exportación" in html
     assert c.get(f"/informes/?anio={date.today().year - 1}").status_code == 200
+
+
+def test_copia_automatica_por_correo(cliente_http):
+    from datetime import datetime, timedelta
+
+    from app.models import Empresa
+    from app.services import respaldo
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    r = post(c, "/configuracion/copia/automatica", {"copia_correo": "Copias@Gmail.test", "copia_frecuencia": "quincenal"},
+             desde="/configuracion/")
+    assert "Copia automática activada: cada 15 días a copias@gmail.test" in r.get_data(as_text=True)
+    with c.app.app_context():
+        emp = Empresa.actual()
+        assert respaldo.toca_enviar(emp)  # nunca se ha enviado
+        respaldo.enviar_si_toca()
+        assert emp.copia_ultima is not None and not respaldo.toca_enviar(emp)
+        assert respaldo.toca_enviar(emp, datetime.now() + timedelta(days=15))
+    eml = list(c.bandeja.glob("*-copia.eml"))
+    assert len(eml) == 1
+    msg = message_from_bytes(eml[0].read_bytes(), policy=policy.default)
+    nombres = [a.get_filename() for a in msg.iter_attachments()]
+    assert msg["To"] == "copias@gmail.test" and any(n.endswith(".xlsx") for n in nombres) and any(n.endswith(".db") for n in nombres)
+    r = post(c, "/configuracion/copia/enviar", {}, desde="/configuracion/")
+    assert "Copia de seguridad enviada a copias@gmail.test" in r.get_data(as_text=True)

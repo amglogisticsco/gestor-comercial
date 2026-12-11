@@ -83,5 +83,18 @@
       <p class="small muted" style="margin:8px 0 0">Archivo .db con toda la información tal cual está. Sirve para restaurar la app si algún día hiciera falta.</p>
     </div>
   </div>
+  <form method="post" action="{{ url_for('configuracion.copia_automatica') }}" class="tarjeta-cuerpo" style="border-top:1px solid var(--borde)">{{ csrf() }}
+    <h3 style="margin:0 0 10px">Envío automático por correo</h3>
+    <div class="form-grid">
+      <div class="c-6"><label>Enviar la copia a</label><input type="text" name="copia_correo" value="{{ e.copia_correo or '' }}" placeholder="tucorreo@gmail.com">
+        <div class="ayuda">Mejor un correo fuera de la empresa (ej. tu Gmail personal), para que la copia quede a salvo pase lo que pase.</div></div>
+      <div class="c-3"><label>Frecuencia</label><select name="copia_frecuencia">{% for k, v in frecuencias.items() %}<option value="{{ k }}" {{ 'selected' if k == (e.copia_frecuencia or '') }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="c-3" style="align-self:end"><button class="btn btn-primario" type="submit" style="width:100%;justify-content:center">Guardar</button></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <span class="small muted">{% if e.copia_ultima %}Última copia enviada: {{ e.copia_ultima|fecha_hora }}{% if e.copia_frecuencia %} · la próxima, a partir del {{ (e.copia_ultima + dias_copia)|fecha }}{% endif %}{% elif e.copia_frecuencia %}La primera copia sale mañana a las 6:00 a. m.{% else %}Desactivada.{% endif %}</span>
+      {% if e.copia_correo %}<button class="btn btn-sm" type="submit" formaction="{{ url_for('configuracion.enviar_copia') }}" data-confirmar="¿Enviar ahora la copia a {{ e.copia_correo }}?">{{ icono('enviar') }} Enviar una copia ahora</button>{% endif %}
+    </div>
+  </form>
 </div>
 {% endblock %}

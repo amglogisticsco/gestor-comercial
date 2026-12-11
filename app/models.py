@@ -1132,7 +1132,7 @@ class HitoDO(db.Model):
     do = db.relationship("Operacion", back_populates="hitos")
 
 
-CATEGORIAS_DOCUMENTO = ["Factura comercial", "Lista de empaque", "BL / Guía", "DEX / Declaración", "Certificados",
+CATEGORIAS_DOCUMENTO = ["Booking", "Factura comercial", "Lista de empaque", "BL / Guía", "DEX / Declaración", "Certificados",
                         "Fotos", "Pagos y soportes", "Otros"]
 
 

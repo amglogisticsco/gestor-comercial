@@ -321,3 +321,11 @@ details.fusionar > summary::-webkit-details-marker { display: none; }
 .avisos-flotantes { position: fixed; top: 16px; right: 16px; z-index: 50; max-width: 420px; cursor: pointer; transition: opacity .4s; }
 .avisos-flotantes .alerta { box-shadow: 0 8px 24px rgba(20, 30, 45, .18); margin-bottom: 8px; }
 .avisos-flotantes.ocultar { opacity: 0; pointer-events: none; }
+
+/* Revisión de ortografía en el correo */
+.panel-ortografia { margin-top: 10px; border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; background: #FAFBFC; }
+.cab-ortografia { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.item-ortografia { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--borde); }
+.palabra-mal { text-decoration: underline wavy var(--error); text-underline-offset: 3px; font-weight: 600; }
+.sugerencias { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ok-ortografia { color: var(--ok); font-weight: 600; }

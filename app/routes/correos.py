@@ -125,6 +125,24 @@ def descargar_archivo(ident, archivo_id):
     return send_file(archivo.ruta, download_name=archivo.nombre, as_attachment=True, mimetype=archivo.tipo)
 
 
+@bp.route("/<int:ident>/ortografia", methods=["POST"])
+def ortografia(ident):
+    """Revisa asunto y mensaje (los textos llegan del formulario, sin guardar)."""
+    from flask import jsonify
+
+    from ..services import ortografia as corrector
+
+    correo = obtener(Correo, ident)
+    idioma = correo.idioma or "es"
+    try:
+        # El navegador envía los saltos de línea como \r\n; en pantalla son \n (las posiciones deben coincidir)
+        texto = {k: request.form.get(k, "").replace("\r\n", "\n") for k in ("asunto", "cuerpo")}
+        return jsonify({"ok": True, "asunto": corrector.revisar(texto["asunto"], idioma),
+                        "cuerpo": corrector.revisar(texto["cuerpo"], idioma)})
+    except corrector.ErrorRevision as exc:
+        return jsonify({"ok": False, "error": str(exc)})
+
+
 @bp.route("/<int:ident>/idioma", methods=["POST"])
 def idioma(ident):
     correo = obtener(Correo, ident)

@@ -884,3 +884,32 @@ def test_copia_automatica_por_correo(cliente_http):
     assert msg["To"] == "copias@gmail.test" and any(n.endswith(".xlsx") for n in nombres) and any(n.endswith(".db") for n in nombres)
     r = post(c, "/configuracion/copia/enviar", {}, desde="/configuracion/")
     assert "Copia de seguridad enviada a copias@gmail.test" in r.get_data(as_text=True)
+
+
+def test_revisar_ortografia(cliente_http, monkeypatch):
+    import io
+    import json
+    import urllib.parse
+
+    from app.services import ortografia
+
+    def falso(pedido, timeout=0):
+        texto = urllib.parse.parse_qs(pedido.data.decode())["text"][0]
+        i = texto.find("envio")
+        return io.BytesIO(json.dumps({"matches": [{"offset": i, "length": 5, "message": "Falta la tilde.",
+                                                   "replacements": [{"value": "envío"}]}] if i >= 0 else []}).encode())
+
+    monkeypatch.setattr(ortografia.urllib.request, "urlopen", falso)
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Solinoff", email="a@s.test")
+        db.session.add(cli)
+        db.session.commit()
+        from app.services import correo as sc
+        bid = sc.borrador_libre(cli).id
+    r = c.post(f"/correos/{bid}/ortografia", data={"_csrf": csrf(c, f"/correos/{bid}"), "asunto": "Hola",
+                                                    "cuerpo": "Línea uno\r\nadjunto envio"})
+    datos = r.get_json()
+    assert datos["ok"] and datos["cuerpo"][0]["palabra"] == "envio" and datos["cuerpo"][0]["sugerencias"] == ["envío"]
+    assert datos["cuerpo"][0]["inicio"] == len("Línea uno\nadjunto ")  # posiciones como en pantalla

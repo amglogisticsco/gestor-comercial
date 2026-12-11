@@ -22,7 +22,11 @@
       <div class="c-12"><label>CC <span class="opc">(opcional, separados por coma)</span></label><input type="text" name="cc" value="{{ correo.cc }}"></div>
       <div class="c-12"><label>Asunto</label><input type="text" name="asunto" id="asunto" value="{{ correo.asunto }}" required spellcheck="true" lang="{{ correo.idioma or 'es' }}"></div>
       <div class="c-12"><label>Mensaje</label><textarea name="cuerpo" id="cuerpo" rows="14" spellcheck="true" lang="{{ correo.idioma or 'es' }}">{{ correo.cuerpo }}</textarea>
-        <div class="ayuda">La firma se agrega automáticamente (se edita en Configuración).</div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+          <div class="ayuda" style="margin:0">La firma se agrega automáticamente (se edita en Configuración).</div>
+          <button class="btn btn-sm" type="button" id="btn-ortografia">✓ Revisar ortografía</button>
+        </div>
+        <div id="panel-ortografia" class="panel-ortografia" hidden></div></div>
       <div class="c-12" id="adjuntos"><label>Adjuntos</label>
         <div style="display:flex;flex-direction:column;gap:8px">
           {% if correo.adjunto %}
@@ -79,6 +83,60 @@
 document.getElementById('archivos').addEventListener('change', e => {
   if (e.target.files.length) document.getElementById('btn-adjuntar').click();  // sube al elegirlos
 });
+// Revisión de ortografía y gramática (LanguageTool, solo al pulsar el botón)
+(() => {
+  const btn = document.getElementById('btn-ortografia'), panel = document.getElementById('panel-ortografia');
+  const campos = {asunto: document.getElementById('asunto'), cuerpo: document.getElementById('cuerpo')};
+  let errores = [];
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  function aplicar(e, valor) {
+    const el = campos[e.campo];
+    // Solo si el texto sigue igual en ese punto (por si el usuario lo cambió después de revisar)
+    if (el.value.substr(e.inicio, e.largo) !== e.palabra) return false;
+    el.value = el.value.slice(0, e.inicio) + valor + el.value.slice(e.inicio + e.largo);
+    const delta = valor.length - e.largo;
+    errores.forEach(o => { if (o !== e && o.campo === e.campo && o.inicio > e.inicio) o.inicio += delta; });
+    e.hecho = true;
+    el.dispatchEvent(new Event('input', {bubbles: true}));
+    return true;
+  }
+  function pintar() {
+    const pendientes = errores.filter(e => !e.hecho && e.sugerencias.length);
+    if (!errores.length) { panel.innerHTML = '<div class="ok-ortografia">✓ No se encontraron errores.</div>'; return; }
+    if (errores.every(e => e.hecho)) { panel.innerHTML = '<div class="ok-ortografia">✓ Listo, todo revisado.</div>'; return; }
+    panel.innerHTML = '<div class="cab-ortografia"><strong>' + errores.filter(e => !e.hecho).length + ' por revisar</strong>' +
+      (pendientes.length > 1 ? '<button type="button" class="btn btn-sm btn-primario" data-todo>Corregir todo</button>' : '') + '</div>' +
+      errores.map((e, i) => e.hecho ? '' : '<div class="item-ortografia"><div><span class="palabra-mal">' + esc(e.palabra) + '</span> ' +
+        (e.campo === 'asunto' ? '<span class="small muted">(asunto)</span> ' : '') + '<span class="small muted">' + esc(e.mensaje) + '</span></div><div class="sugerencias">' +
+        e.sugerencias.map((s, j) => '<button type="button" class="btn btn-sm" data-i="' + i + '" data-j="' + j + '">' + esc(s || '(quitar)') + '</button>').join('') +
+        '<button type="button" class="btn-link small" data-i="' + i + '" data-ignorar>Ignorar</button></div></div>').join('');
+  }
+  panel.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-todo')) {
+      // de atrás hacia adelante para no mover las posiciones
+      errores.filter(e => !e.hecho && e.sugerencias.length).sort((a, c) => c.inicio - a.inicio).forEach(e => aplicar(e, e.sugerencias[0]));
+    } else {
+      const e = errores[+b.dataset.i];
+      if (b.hasAttribute('data-ignorar')) e.hecho = true; else if (!aplicar(e, e.sugerencias[+b.dataset.j])) e.hecho = true;
+    }
+    pintar();
+  });
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; btn.textContent = 'Revisando…'; panel.hidden = false; panel.innerHTML = '<div class="small muted">Revisando ortografía y gramática…</div>';
+    const datos = new FormData();
+    datos.append('_csrf', document.querySelector('[name=_csrf]').value);
+    datos.append('asunto', campos.asunto.value); datos.append('cuerpo', campos.cuerpo.value);
+    try {
+      const r = await (await fetch('{{ url_for('correos.ortografia', ident=correo.id) }}', {method: 'POST', body: datos})).json();
+      if (!r.ok) { panel.innerHTML = '<div class="alerta alerta-error" style="margin:0">' + esc(r.error) + '</div>'; return; }
+      errores = [...r.asunto.map(e => ({...e, campo: 'asunto'})), ...r.cuerpo.map(e => ({...e, campo: 'cuerpo'}))];
+      pintar();
+    } catch (e) {
+      panel.innerHTML = '<div class="alerta alerta-error" style="margin:0">No se pudo revisar. Revisa tu conexión e intenta de nuevo.</div>';
+    } finally { btn.disabled = false; btn.textContent = '✓ Revisar ortografía'; }
+  });
+})();
 document.getElementById('btn-enviar').addEventListener('click', ev => {
   const para = document.getElementById('para').value;
   if (!confirm('¿Enviar este correo a ' + para + '?')) ev.preventDefault();

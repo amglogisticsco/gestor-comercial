@@ -84,7 +84,7 @@
   <div class="tarjeta">
     <div class="seccion-form"><div class="form-grid">
       <div class="c-12"><label>Concepto general <span class="opc">(referencia interna)</span></label><input type="text" name="concepto" value="{{ a.concepto or '' }}"></div>
-      <div class="c-12"><label>Observaciones <span class="opc">(aparecen en el documento)</span></label><textarea name="notas" rows="2">{{ a.notas or '' }}</textarea></div>
+      <div class="c-12"><label>Observaciones <span class="opc">(aparecen en el documento)</span></label><textarea spellcheck="true" name="notas" rows="2">{{ a.notas or '' }}</textarea></div>
     </div></div>
     <div class="pie-form">
       <a class="btn" href="{{ url_for('anticipos.ver', ident=a.id) if a.id else url_for('anticipos.lista') }}">Cancelar</a>

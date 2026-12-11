@@ -36,7 +36,7 @@
         <option value="consecutivo" {{ 'selected' if e.hija_numero == 'consecutivo' }}>Consecutivo AMGA-0001 / AMGM-0001</option></select></div>
       <input type="hidden" name="anticipo_pct" value="{{ e.anticipo_pct|numero }}">
       <div class="c-12"><label>Nota de tarifas</label><textarea name="nota_tarifas" rows="2">{{ e.nota_tarifas }}</textarea></div>
-      <div class="c-12"><label>Condiciones y observaciones <span class="opc">(una por línea)</span></label><textarea name="condiciones" rows="8">{{ e.condiciones }}</textarea></div>
+      <div class="c-12"><label>Condiciones y observaciones <span class="opc">(una por línea)</span></label><textarea spellcheck="true" name="condiciones" rows="8">{{ e.condiciones }}</textarea></div>
       <div class="c-6"><label>Datos bancarios <span class="opc">(solicitudes de fondos y correos)</span></label><textarea name="datos_bancarios" rows="3">{{ e.datos_bancarios }}</textarea></div>
       <div class="c-6"><label>Nota al pie de la solicitud de fondos</label><textarea name="pie_anticipo" rows="3">{{ e.pie_anticipo }}</textarea></div>
     </div></div>

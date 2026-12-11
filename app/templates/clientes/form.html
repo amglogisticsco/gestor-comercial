@@ -35,7 +35,7 @@
   </div>
   <div class="seccion-form">
     <h3>Notas internas</h3>
-    <textarea name="notas" rows="3" placeholder="Preferencias, condiciones especiales, horarios de contacto…">{{ cliente.notas or '' }}</textarea>
+    <textarea spellcheck="true" name="notas" rows="3" placeholder="Preferencias, condiciones especiales, horarios de contacto…">{{ cliente.notas or '' }}</textarea>
     {% if cliente.id %}
     <label class="check" style="margin-top:12px"><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" {{ 'checked' if cliente.activo }}> Cliente activo</label>
     {% endif %}

@@ -20,8 +20,8 @@
       </div>
       <div class="c-12"><label>Para <span class="opc">(uno o varios, separados por coma)</span></label><input type="text" name="para" id="para" value="{{ correo.para }}" required></div>
       <div class="c-12"><label>CC <span class="opc">(opcional, separados por coma)</span></label><input type="text" name="cc" value="{{ correo.cc }}"></div>
-      <div class="c-12"><label>Asunto</label><input type="text" name="asunto" id="asunto" value="{{ correo.asunto }}" required></div>
-      <div class="c-12"><label>Mensaje</label><textarea name="cuerpo" id="cuerpo" rows="14">{{ correo.cuerpo }}</textarea>
+      <div class="c-12"><label>Asunto</label><input type="text" name="asunto" id="asunto" value="{{ correo.asunto }}" required spellcheck="true" lang="{{ correo.idioma or 'es' }}"></div>
+      <div class="c-12"><label>Mensaje</label><textarea name="cuerpo" id="cuerpo" rows="14" spellcheck="true" lang="{{ correo.idioma or 'es' }}">{{ correo.cuerpo }}</textarea>
         <div class="ayuda">La firma se agrega automáticamente (se edita en Configuración).</div></div>
       <div class="c-12" id="adjuntos"><label>Adjuntos</label>
         <div style="display:flex;flex-direction:column;gap:8px">

@@ -116,7 +116,7 @@
       {% else %}
       <div class="c-2"><label>Originales</label><input type="number" name="originales" value="{{ d.originales or 3 }}" min="0" max="6"></div>
       {% endif %}
-      <div class="c-12"><label>Notas internas</label><textarea name="notas" rows="2">{{ d.notas or '' }}</textarea></div>
+      <div class="c-12"><label>Notas internas</label><textarea spellcheck="true" name="notas" rows="2">{{ d.notas or '' }}</textarea></div>
     </div></div>
     <div class="pie-form"><a class="btn" href="{{ url_for('guias.ver', ident=d.id) if d.id else url_for('guias.lista', modo='aereo' if aereo else 'maritimo') }}">Cancelar</a>
       <button class="btn" type="submit" formaction="{{ url_for('guias.vista_previa', tipo=d.tipo, ident=d.id) }}" formtarget="_blank" formnovalidate>{{ icono('pdf') }} Vista previa PDF</button>

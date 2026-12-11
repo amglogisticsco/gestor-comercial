@@ -100,9 +100,9 @@
 
   <div class="tarjeta">
     <div class="seccion-form"><div class="form-grid">
-      <div class="c-12"><label>Observaciones para el cliente <span class="opc">(opcional)</span></label><textarea name="notas" rows="2">{{ c.notas or '' }}</textarea></div>
+      <div class="c-12"><label>Observaciones para el cliente <span class="opc">(opcional)</span></label><textarea spellcheck="true" name="notas" rows="2">{{ c.notas or '' }}</textarea></div>
       <div class="c-12"><label>Nota de tarifas</label><textarea name="nota_tarifas" rows="2">{{ c.nota_tarifas or '' }}</textarea></div>
-      <div class="c-12"><label>Condiciones y observaciones <span class="opc">(una por línea; salen con viñetas)</span></label><textarea name="condiciones" rows="6">{{ c.condiciones or '' }}</textarea></div>
+      <div class="c-12"><label>Condiciones y observaciones <span class="opc">(una por línea; salen con viñetas)</span></label><textarea spellcheck="true" name="condiciones" rows="6">{{ c.condiciones or '' }}</textarea></div>
     </div></div>
     <div class="pie-form">
       <a class="btn" href="{{ url_for('cotizaciones.ver', ident=c.id) if c.id else url_for('cotizaciones.lista') }}">Cancelar</a>

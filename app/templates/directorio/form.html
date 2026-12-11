@@ -41,7 +41,7 @@
     <div class="c-12"><label>Correos en copia <span class="opc">(opcional)</span></label><input type="text" name="email_cc" value="{{ p.email_cc or '' }}" placeholder="pricing@agente.com, ops@agente.com"></div>
   </div></div>
   <div class="seccion-form"><h3>Notas internas</h3>
-    <textarea name="notas" rows="3" placeholder="Condiciones de crédito, tiempos de respuesta, observaciones…">{{ p.notas or '' }}</textarea>
+    <textarea spellcheck="true" name="notas" rows="3" placeholder="Condiciones de crédito, tiempos de respuesta, observaciones…">{{ p.notas or '' }}</textarea>
     {% if p.id %}<label class="check" style="margin-top:12px"><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" {{ 'checked' if p.activo }}> Activo</label>{% endif %}
   </div>
   <div class="pie-form">

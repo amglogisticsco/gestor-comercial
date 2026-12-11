@@ -32,7 +32,7 @@
     <div class="c-4"><label>BL / guía aérea</label><input type="text" name="doc_transporte" value="{{ do.doc_transporte or '' }}"></div>
     <div class="c-5"><label>Contenedores <span class="opc">(números o tipo)</span></label><input type="text" name="contenedores" value="{{ do.contenedores or '' }}" placeholder="MSCU1234567, 40' HC"></div>
     <div class="c-3"><label>ETA</label><input type="date" name="eta" value="{{ do.eta.isoformat() if do.eta }}"></div>
-    <div class="c-12"><label>Notas</label><textarea name="notas" rows="3">{{ do.notas or '' }}</textarea></div>
+    <div class="c-12"><label>Notas</label><textarea spellcheck="true" name="notas" rows="3">{{ do.notas or '' }}</textarea></div>
   </div></div>
   <div class="pie-form"><a class="btn" href="{{ url_for('operaciones.ver', ident=do.id) if do.id else url_for('operaciones.lista') }}">Cancelar</a>
     <button class="btn btn-primario" type="submit">{{ 'Guardar cambios' if do.id else 'Abrir DO' }}</button></div>

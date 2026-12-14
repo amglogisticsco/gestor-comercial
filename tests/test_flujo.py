@@ -953,3 +953,28 @@ def test_firma_con_imagen(cliente_http):
     assert not list(msg.iter_attachments())
     assert "David" not in html  # con imagen, la firma de texto no se repite en el correo
     assert "David" in msg.get_body(("plain",)).get_content()  # pero sigue en la versión de solo texto
+
+
+def test_pegar_destinatarios_y_guardar_en_ficha(cliente_http):
+    from app.routes.correos import solo_correos
+
+    assert solo_correos('Juan Pérez <Juan@Cliente.com>; "Ops" <ops@cliente.com>, juan@cliente.com') == \
+        "juan@cliente.com, ops@cliente.com"
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Activos y Gastronomía SAS", email="gerencia@ag.test")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+        from app.services import correo as sc
+        bid = sc.borrador_libre(cli).id
+    r = post(c, f"/correos/{bid}", {"para": "Gerencia <gerencia@ag.test>",
+                                    "cc": "Ana Ruiz <ana@ag.test>; Luis <luis@ag.test>; gerencia@ag.test",
+                                    "asunto": "Hola", "cuerpo": "x", "accion": "guardar", "guardar_ficha": "1"})
+    assert "2 correos guardados en la ficha" in r.get_data(as_text=True)
+    with c.app.app_context():
+        from app.models import Correo
+        b = db.session.get(Correo, bid)
+        assert b.para == "gerencia@ag.test" and b.cc == "ana@ag.test, luis@ag.test"
+        assert db.session.get(Cliente, cid).email_cc == "ana@ag.test, luis@ag.test"

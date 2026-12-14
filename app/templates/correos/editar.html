@@ -23,8 +23,10 @@
         <span class="small muted">Idioma del correo</span>
         <div class="selector-idioma">{% for k, v in idiomas.items() %}<button type="submit" formaction="{{ url_for('correos.idioma', ident=correo.id) }}" formnovalidate name="idioma" value="{{ k }}" class="{{ 'activo' if (correo.idioma or 'es') == k }}" {{ 'disabled' if (correo.idioma or 'es') == k }} data-confirmar="El asunto y el mensaje se reescribirán en {{ 'inglés' if k == 'en' else 'español' }}. Los adjuntos se conservan. ¿Continuar?">{{ v }}</button>{% endfor %}</div>
       </div>
-      <div class="c-12"><label>Para <span class="opc">(uno o varios, separados por coma)</span></label><input type="text" name="para" id="para" value="{{ correo.para }}" required>{{ elegir_destino('para') }}</div>
-      <div class="c-12"><label>CC <span class="opc">(opcional, separados por coma)</span></label><input type="text" name="cc" id="cc" value="{{ correo.cc }}">{{ elegir_destino('cc') }}</div>
+      <div class="c-12"><label>Para <span class="opc">(uno o varios · puedes pegar la lista de destinatarios de otro correo)</span></label><input type="text" name="para" id="para" value="{{ correo.para }}" required>{{ elegir_destino('para') }}</div>
+      <div class="c-12"><label>CC <span class="opc">(opcional, separados por coma)</span></label><input type="text" name="cc" id="cc" value="{{ correo.cc }}">{{ elegir_destino('cc') }}
+        {% set contacto = correo.cliente or correo.proveedor %}
+        {% if contacto %}<label class="check small" style="margin-top:8px;font-weight:400"><input type="checkbox" name="guardar_ficha" value="1"> Guardar los correos nuevos en la ficha de {{ contacto.razon_social if correo.cliente else contacto.nombre }} (para la próxima vez)</label>{% endif %}</div>
       <div class="c-12"><label>Asunto</label><input type="text" name="asunto" id="asunto" value="{{ correo.asunto }}" required spellcheck="true" lang="{{ correo.idioma or 'es' }}"></div>
       <div class="c-12"><label>Mensaje</label><textarea name="cuerpo" id="cuerpo" rows="14" spellcheck="true" lang="{{ correo.idioma or 'es' }}">{{ correo.cuerpo }}</textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
@@ -89,6 +91,25 @@
 document.getElementById('archivos').addEventListener('change', e => {
   if (e.target.files.length) document.getElementById('btn-adjuntar').click();  // sube al elegirlos
 });
+// Pegar destinatarios copiados de Gmail/Outlook: "Juan Pérez <juan@x.com>; ..." → solo los correos
+const RE_CORREO = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+['para', 'cc'].forEach(id => document.getElementById(id).addEventListener('paste', ev => {
+  const texto = (ev.clipboardData || window.clipboardData).getData('text');
+  const hallados = texto.match(RE_CORREO) || [];
+  if (!hallados.length) return;  // no son correos: se pega normal
+  ev.preventDefault();
+  const campo = ev.target, otro = document.getElementById(id === 'para' ? 'cc' : 'para');
+  const lista = el => (el.value.match(RE_CORREO) || []).map(x => x.toLowerCase());
+  const actuales = lista(campo), enOtro = lista(otro);
+  let nuevos = 0;
+  hallados.map(x => x.toLowerCase()).forEach(d => { if (!actuales.includes(d) && !enOtro.includes(d)) { actuales.push(d); nuevos++; } });
+  campo.value = actuales.join(', ');
+  campo.dispatchEvent(new Event('input', {bubbles: true}));
+  const aviso = document.createElement('div'); aviso.className = 'ayuda txt-ok';
+  aviso.textContent = '✓ ' + nuevos + (nuevos === 1 ? ' correo agregado' : ' correos agregados') + (hallados.length > nuevos ? ' (' + (hallados.length - nuevos) + (hallados.length - nuevos === 1 ? ' ya estaba)' : ' ya estaban)') : '');
+  campo.parentElement.querySelectorAll('.aviso-pegado').forEach(a => a.remove()); aviso.classList.add('aviso-pegado');
+  campo.after(aviso); setTimeout(() => aviso.remove(), 5000);
+}));
 // Destinatarios desde el Directorio: se agregan al campo sin repetir
 document.querySelectorAll('.elegir-correo').forEach(sel => sel.addEventListener('change', () => {
   if (!sel.value) return;

@@ -78,10 +78,40 @@ def _contactos(correo):
     return grupos
 
 
+CORREO_RE = r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+
+
+def solo_correos(texto):
+    """'Juan Pérez <juan@x.com>; ops@x.com, JUAN@x.com' → 'juan@x.com, ops@x.com' (sin nombres ni repetidos)."""
+    import re
+
+    vistos = []
+    for d in re.findall(CORREO_RE, texto or ""):
+        if d.lower() not in vistos:
+            vistos.append(d.lower())
+    return ", ".join(vistos)
+
+
 def _guardar_campos(correo):
     for campo in ("para", "cc", "asunto", "cuerpo"):
         if campo in request.form:
-            setattr(correo, campo, request.form.get(campo, "").strip())
+            valor = request.form.get(campo, "").strip()
+            setattr(correo, campo, solo_correos(valor) if campo in ("para", "cc") else valor)
+    # Lo que está en Para no se repite en CC
+    en_para = set(correo.para.split(", ")) if correo.para else set()
+    correo.cc = ", ".join(d for d in (correo.cc or "").split(", ") if d and d not in en_para)
+
+
+def _guardar_en_ficha(correo):
+    """Agrega a «Correos en copia» del cliente o proveedor los correos nuevos de este envío."""
+    contacto = correo.cliente or correo.proveedor
+    if contacto is None:
+        return 0
+    conocidos = set(solo_correos(f"{contacto.email or ''}, {contacto.email_cc or ''}").split(", ")) - {""}
+    nuevos = [d for d in solo_correos(f"{correo.para}, {correo.cc}").split(", ") if d and d not in conocidos]
+    if nuevos:
+        contacto.email_cc = ", ".join(x for x in [contacto.email_cc.strip(", ") if contacto.email_cc else "", *nuevos] if x)
+    return len(nuevos)
 
 
 def _guardar_archivos(correo):
@@ -120,7 +150,12 @@ def editar(ident):
     if request.method == "POST":
         _guardar_campos(correo)
         agregados = _guardar_archivos(correo)
+        guardados = _guardar_en_ficha(correo) if request.form.get("guardar_ficha") == "1" else 0
         db.session.commit()
+        if guardados:
+            contacto = correo.cliente or correo.proveedor
+            nombre = getattr(contacto, "razon_social", None) or contacto.nombre
+            flash(f"{guardados} {'correo guardado' if guardados == 1 else 'correos guardados'} en la ficha de {nombre}.", "ok")
         if request.form.get("accion") == "adjuntar":
             if agregados:
                 flash(f"{agregados} {'archivo adjuntado' if agregados == 1 else 'archivos adjuntados'}.", "ok")

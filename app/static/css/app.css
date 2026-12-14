@@ -329,3 +329,4 @@ details.fusionar > summary::-webkit-details-marker { display: none; }
 .palabra-mal { text-decoration: underline wavy var(--error); text-underline-offset: 3px; font-weight: 600; }
 .sugerencias { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ok-ortografia { color: var(--ok); font-weight: 600; }
+.firma-vista { max-width: 100%; width: 560px; border: 1px solid var(--borde); border-radius: 8px; display: block; }

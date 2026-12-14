@@ -66,6 +66,7 @@
         <div class="preview-cab" style="background:{{ empresa_global().color or '#373435' }};border-bottom:3px solid {{ empresa_global().color_acento or '#ED3237' }}">{{ empresa_global().nombre }}</div>
         <div class="preview-cuerpo" id="pv-cuerpo">{{ correo.cuerpo }}</div>
         <div class="preview-firma">{{ firma }}</div>
+        {% if current_user.firma_imagen %}<div style="padding:0 18px 16px"><img src="{{ url_for('usuarios.ver_firma', ident=current_user.id) }}?v={{ current_user.firma_imagen }}" alt="Firma" style="max-width:100%;display:block"></div>{% endif %}
       </div>
       {% if correo.adjunto or correo.archivos %}
       <div class="small" style="margin-top:10px;color:var(--texto-2)">📎 {{ (1 if correo.adjunto else 0) + correo.archivos|length }} adjunto(s):

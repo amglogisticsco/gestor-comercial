@@ -10,7 +10,8 @@
       <tr><td align="center" style="padding:30px 28px 0;font-size:40px;line-height:1;">🎉</td></tr>
       {% endif %}
       <tr><td style="padding:26px 28px 8px;color:#1B2533;font-size:15px;line-height:1.6;">{{ correo.cuerpo|parrafos }}</td></tr>
-      <tr><td style="padding:6px 28px 26px;color:#5B6779;font-size:13px;line-height:1.5;">{{ firma|parrafos }}</td></tr>
+      <tr><td style="padding:6px 28px {{ '12px' if firma_cid else '26px' }};color:#5B6779;font-size:13px;line-height:1.5;">{{ firma|parrafos }}</td></tr>
+      {% if firma_cid %}<tr><td style="padding:0 28px 26px;"><img src="cid:{{ firma_cid }}" alt="{{ empresa.nombre }}" width="544" style="display:block;width:100%;max-width:544px;height:auto;border:0;"></td></tr>{% endif %}
       <tr><td style="background:#FAFBFC;border-top:1px solid #E2E7EE;padding:12px 28px;color:#8A95A6;font-size:11px;">
         {{ empresa.nombre }}{% if empresa.nit %} · NIT {{ empresa.nit }}{% endif %}{% if empresa.direccion %} · {{ empresa.direccion }}{% endif %}{% if empresa.ciudad %}, {{ empresa.ciudad }}{% endif %}
       </td></tr>

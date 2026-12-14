@@ -330,6 +330,19 @@ def cambiar_idioma(correo, idioma):
     db.session.commit()
 
 
+def firma_imagen(usuario=None):
+    """(ruta, subtipo) de la imagen de firma de quien envía, o None."""
+    from flask_login import current_user
+
+    usuario = usuario or (current_user if getattr(current_user, "is_authenticated", False) else None)
+    if usuario is None or not usuario.firma_imagen:
+        return None
+    ruta = Path(current_app.config["UPLOAD_DIR"]) / "firmas" / usuario.firma_imagen
+    if not ruta.exists():
+        return None
+    return ruta, "png" if ruta.suffix.lower() == ".png" else "jpeg"
+
+
 def borrador_cotizacion(cot):
     idioma = idioma_preferido(cot.cliente)
     asunto, cuerpo = _textos_cotizacion(cot, idioma)
@@ -440,9 +453,15 @@ def construir_mensaje(correo):
 
     texto_firma = firma(empresa)
     msg.set_content(f"{correo.cuerpo}\n\n{texto_firma}")
+    imagen = firma_imagen()
+    cid = make_msgid(domain=remitente.split("@")[-1]) if imagen else None
     msg.add_alternative(
-        render_template("email/correo.html", correo=correo, empresa=empresa, firma=texto_firma), subtype="html"
+        render_template("email/correo.html", correo=correo, empresa=empresa, firma=texto_firma,
+                        firma_cid=cid[1:-1] if cid else None), subtype="html"
     )
+    if imagen:  # la imagen va dentro del correo (no como adjunto)
+        ruta, subtipo = imagen
+        msg.get_payload()[1].add_related(ruta.read_bytes(), maintype="image", subtype=subtipo, cid=cid)
     import mimetypes
 
     for archivo in correo.archivos:

@@ -73,6 +73,7 @@ class Usuario(UserMixin, db.Model):
     rol = db.Column(db.String(20), default="usuario")  # admin | usuario
     activo = db.Column(db.Boolean, default=True)
     permiso_finanzas = db.Column(db.Boolean, default=False)  # ver rentabilidad e informes
+    firma_imagen = db.Column(db.String(120), default="")  # imagen de firma para sus correos (en UPLOAD_DIR)
     creado = db.Column(db.DateTime, default=datetime.now)
 
     @property

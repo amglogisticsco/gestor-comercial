@@ -83,6 +83,63 @@ def editar(ident=None):
     return render_template("usuarios/form.html", u=usuario, roles=ROLES)
 
 
+ANCHO_FIRMA = 600  # px: ancho máximo de la firma en el correo
+
+
+def _ruta_firma(nombre):
+    from pathlib import Path
+
+    from flask import current_app
+
+    return Path(current_app.config["UPLOAD_DIR"]) / "firmas" / nombre
+
+
+def _borrar_firma(usuario):
+    if usuario.firma_imagen:
+        try:
+            _ruta_firma(usuario.firma_imagen).unlink(missing_ok=True)
+        except OSError:
+            pass
+    usuario.firma_imagen = ""
+
+
+def _guardar_firma(usuario, archivo):
+    """Ajusta la imagen a un tamaño liviano para correo (máx. 600 px de ancho) y la guarda."""
+    import io
+    import uuid
+
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        img = Image.open(io.BytesIO(archivo.read()))
+        img.load()
+    except (UnidentifiedImageError, OSError):
+        return "La firma debe ser una imagen (PNG o JPG)."
+    if img.width > ANCHO_FIRMA:
+        img = img.resize((ANCHO_FIRMA, round(img.height * ANCHO_FIRMA / img.width)), Image.LANCZOS)
+    con_transparencia = img.mode in ("RGBA", "LA", "P")
+    nombre = f"{usuario.id}_{uuid.uuid4().hex[:8]}.{'png' if con_transparencia else 'jpg'}"
+    destino = _ruta_firma(nombre)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    if con_transparencia:
+        img.convert("RGBA").save(destino, "PNG", optimize=True)
+    else:
+        img.convert("RGB").save(destino, "JPEG", quality=88, optimize=True)
+    _borrar_firma(usuario)
+    usuario.firma_imagen = nombre
+    return None
+
+
+@bp.route("/firma/<int:ident>")
+def ver_firma(ident):
+    from flask import send_file
+
+    usuario = obtener(Usuario, ident)
+    if not usuario.firma_imagen or not _ruta_firma(usuario.firma_imagen).exists():
+        abort(404)
+    return send_file(_ruta_firma(usuario.firma_imagen))
+
+
 @bp.route("/cuenta", methods=["GET", "POST"])
 def cuenta():
     if request.method == "POST":
@@ -90,6 +147,15 @@ def cuenta():
         current_user.nombre = request.form.get("nombre", "").strip() or current_user.nombre
         current_user.cargo = request.form.get("cargo", "").strip()
         current_user.telefono = request.form.get("telefono", "").strip()
+        imagen = request.files.get("firma_imagen")
+        if imagen and imagen.filename:
+            error = _guardar_firma(current_user, imagen)
+            if error:
+                flash(error, "error")
+                db.session.rollback()
+                return redirect(url_for("usuarios.cuenta"))
+        if request.form.get("quitar_firma") == "1":
+            _borrar_firma(current_user)
         if nueva:
             if not current_user.check_password(actual):
                 flash("La contraseña actual no es correcta.", "error")

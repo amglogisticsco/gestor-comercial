@@ -913,3 +913,41 @@ def test_revisar_ortografia(cliente_http, monkeypatch):
     datos = r.get_json()
     assert datos["ok"] and datos["cuerpo"][0]["palabra"] == "envio" and datos["cuerpo"][0]["sugerencias"] == ["envío"]
     assert datos["cuerpo"][0]["inicio"] == len("Línea uno\nadjunto ")  # posiciones como en pantalla
+
+
+def test_firma_con_imagen(cliente_http):
+    import io
+
+    from PIL import Image
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    grande = io.BytesIO()
+    Image.new("RGB", (1280, 400), (230, 30, 40)).save(grande, "JPEG")
+    grande.seek(0)
+    r = c.post("/cuenta", data={"_csrf": csrf(c, "/cuenta"), "nombre": "David", "firma_imagen": (grande, "firma.jpg")},
+               content_type="multipart/form-data", follow_redirects=True)
+    assert "Tus datos se guardaron" in r.get_data(as_text=True)
+    with c.app.app_context():
+        from app.models import Usuario
+        u = Usuario.query.filter_by(email="admin@amg.test").one()
+        assert u.firma_imagen.endswith(".jpg")
+        uid = u.id
+    img = Image.open(io.BytesIO(c.get(f"/firma/{uid}").data))
+    assert img.width == 600  # se ajusta a un tamaño liviano
+    # El correo enviado lleva la imagen dentro del HTML (cid), no como adjunto
+    with c.app.app_context():
+        cli = Cliente(razon_social="Solinoff", email="a@s.test", contacto_nombre="Abrahan Gómez")
+        db.session.add(cli)
+        db.session.commit()
+        from app.services import correo as sc
+        b = sc.borrador_libre(cli)
+        b.asunto = "Prueba"
+        db.session.commit()
+        bid = b.id
+    post(c, f"/correos/{bid}", {"para": "a@s.test", "cc": "", "asunto": "Prueba", "cuerpo": "Hola", "accion": "enviar"})
+    msg = message_from_bytes(next(c.bandeja.glob("*.eml")).read_bytes(), policy=policy.default)
+    html = msg.get_body(("html",)).get_content()
+    imagenes = [p for p in msg.walk() if p.get_content_maintype() == "image"]
+    assert len(imagenes) == 1 and imagenes[0]["Content-ID"].strip("<>") in html and "cid:" in html
+    assert not list(msg.iter_attachments())

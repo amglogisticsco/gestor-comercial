@@ -330,3 +330,4 @@ details.fusionar > summary::-webkit-details-marker { display: none; }
 .sugerencias { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ok-ortografia { color: var(--ok); font-weight: 600; }
 .firma-vista { max-width: 100%; width: 560px; border: 1px solid var(--borde); border-radius: 8px; display: block; }
+.elegir-correo { margin-top: 6px; height: 32px; font-size: 13px; color: var(--texto-2); width: auto; max-width: 100%; }

@@ -43,6 +43,41 @@ def nuevo_proveedor(proveedor_id):
     return redirect(url_for("correos.editar", ident=borrador.id))
 
 
+def _contactos(correo):
+    """[(grupo, [(etiqueta, correos separados por coma)])] para elegir destinatarios sin escribirlos."""
+    from ..models import Usuario
+
+    def correos_de(*textos):
+        vistos = []
+        for t in textos:
+            for d in servicio_correo._lista(t):
+                if "@" in d and d.lower() not in vistos:
+                    vistos.append(d.lower())
+        return vistos
+
+    grupos = []
+    propio = correo.cliente or correo.proveedor
+    if propio is not None:
+        nombre = getattr(propio, "razon_social", None) or propio.nombre
+        todos = correos_de(propio.email, propio.email_cc)
+        if len(todos) > 1:
+            grupos.append((f"De este correo ({nombre})", [(f"Todos los contactos de {nombre}", ", ".join(todos))]
+                           + [(d, d) for d in todos]))
+    clientes, agentes, proveedores = [], [], []
+    for c in Cliente.query.filter_by(activo=True).order_by(Cliente.razon_social):
+        for d in correos_de(c.email, c.email_cc):
+            clientes.append((f"{c.razon_social}{' – ' + c.contacto_nombre if c.contacto_nombre and d == (c.email or '').lower() else ''} · {d}", d))
+    for p in Proveedor.query.filter_by(activo=True).order_by(Proveedor.nombre):
+        for d in correos_de(p.email, p.email_cc):
+            (agentes if p.es_agente else proveedores).append((f"{p.nombre} · {d}", d))
+    equipo = [(f"{u.nombre} · {u.email}", u.email) for u in Usuario.query.filter_by(activo=True).order_by(Usuario.nombre)]
+    for titulo, lista in (("Clientes", clientes), ("Agentes internacionales", agentes), ("Proveedores", proveedores),
+                          ("Mi equipo", equipo)):
+        if lista:
+            grupos.append((titulo, lista))
+    return grupos
+
+
 def _guardar_campos(correo):
     for campo in ("para", "cc", "asunto", "cuerpo"):
         if campo in request.form:
@@ -99,7 +134,7 @@ def editar(ident):
         else:
             flash("Borrador guardado.", "ok")
         return redirect(url_for("correos.editar", ident=correo.id))
-    return render_template("correos/editar.html", correo=correo, tipos=TIPOS,
+    return render_template("correos/editar.html", correo=correo, tipos=TIPOS, contactos=_contactos(correo),
                            firma=servicio_correo.firma(Empresa.actual()), idiomas=servicio_correo.IDIOMAS,
                            modo_prueba=current_app.config["SMTP_MODO"] != "smtp")
 

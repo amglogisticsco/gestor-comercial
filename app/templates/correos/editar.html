@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icono, csrf with context %}
 {% block titulo %}Revisar correo{% endblock %}
+{% macro elegir_destino(campo) -%}
+<select class="elegir-correo" data-campo="{{ campo }}" aria-label="Agregar de la lista"><option value="">+ Agregar de la lista…</option>
+  {% for grupo, lista in contactos %}<optgroup label="{{ grupo }}">{% for etiqueta, valor in lista %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}</optgroup>{% endfor %}
+</select>
+{%- endmacro %}
 {% block contenido %}
 <div class="encabezado"><div>
   <div class="migas"><a href="{{ url_for('correos.lista') }}">Correos</a>{% if correo.cliente %} / <a href="{{ url_for('clientes.ver', ident=correo.cliente.id) }}">{{ correo.cliente.razon_social }}</a>{% elif correo.proveedor %} / <a href="{{ url_for('directorio.ver', ident=correo.proveedor.id) }}">{{ correo.proveedor.nombre }}</a>{% endif %}</div>
@@ -18,8 +23,8 @@
         <span class="small muted">Idioma del correo</span>
         <div class="selector-idioma">{% for k, v in idiomas.items() %}<button type="submit" formaction="{{ url_for('correos.idioma', ident=correo.id) }}" formnovalidate name="idioma" value="{{ k }}" class="{{ 'activo' if (correo.idioma or 'es') == k }}" {{ 'disabled' if (correo.idioma or 'es') == k }} data-confirmar="El asunto y el mensaje se reescribirán en {{ 'inglés' if k == 'en' else 'español' }}. Los adjuntos se conservan. ¿Continuar?">{{ v }}</button>{% endfor %}</div>
       </div>
-      <div class="c-12"><label>Para <span class="opc">(uno o varios, separados por coma)</span></label><input type="text" name="para" id="para" value="{{ correo.para }}" required></div>
-      <div class="c-12"><label>CC <span class="opc">(opcional, separados por coma)</span></label><input type="text" name="cc" value="{{ correo.cc }}"></div>
+      <div class="c-12"><label>Para <span class="opc">(uno o varios, separados por coma)</span></label><input type="text" name="para" id="para" value="{{ correo.para }}" required>{{ elegir_destino('para') }}</div>
+      <div class="c-12"><label>CC <span class="opc">(opcional, separados por coma)</span></label><input type="text" name="cc" id="cc" value="{{ correo.cc }}">{{ elegir_destino('cc') }}</div>
       <div class="c-12"><label>Asunto</label><input type="text" name="asunto" id="asunto" value="{{ correo.asunto }}" required spellcheck="true" lang="{{ correo.idioma or 'es' }}"></div>
       <div class="c-12"><label>Mensaje</label><textarea name="cuerpo" id="cuerpo" rows="14" spellcheck="true" lang="{{ correo.idioma or 'es' }}">{{ correo.cuerpo }}</textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
@@ -84,6 +89,19 @@
 document.getElementById('archivos').addEventListener('change', e => {
   if (e.target.files.length) document.getElementById('btn-adjuntar').click();  // sube al elegirlos
 });
+// Destinatarios desde el Directorio: se agregan al campo sin repetir
+document.querySelectorAll('.elegir-correo').forEach(sel => sel.addEventListener('change', () => {
+  if (!sel.value) return;
+  const campo = document.getElementById(sel.dataset.campo);
+  const otro = document.getElementById(sel.dataset.campo === 'para' ? 'cc' : 'para');
+  const lista = el => el.value.split(/[,;\s]+/).filter(Boolean);
+  const actuales = lista(campo), enOtro = lista(otro).map(x => x.toLowerCase());
+  // no repite un correo que ya está en Para o en CC
+  sel.value.split(/,\s*/).forEach(d => { if (![...actuales.map(x => x.toLowerCase()), ...enOtro].includes(d.toLowerCase())) actuales.push(d); });
+  campo.value = actuales.join(', ');
+  campo.dispatchEvent(new Event('input', {bubbles: true}));
+  sel.value = '';
+}));
 // Revisión de ortografía y gramática (LanguageTool, solo al pulsar el botón)
 (() => {
   const btn = document.getElementById('btn-ortografia'), panel = document.getElementById('panel-ortografia');

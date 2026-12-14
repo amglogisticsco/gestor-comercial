@@ -951,3 +951,5 @@ def test_firma_con_imagen(cliente_http):
     imagenes = [p for p in msg.walk() if p.get_content_maintype() == "image"]
     assert len(imagenes) == 1 and imagenes[0]["Content-ID"].strip("<>") in html and "cid:" in html
     assert not list(msg.iter_attachments())
+    assert "David" not in html  # con imagen, la firma de texto no se repite en el correo
+    assert "David" in msg.get_body(("plain",)).get_content()  # pero sigue en la versión de solo texto

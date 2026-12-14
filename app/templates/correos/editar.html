@@ -28,7 +28,7 @@
       <div class="c-12"><label>Asunto</label><input type="text" name="asunto" id="asunto" value="{{ correo.asunto }}" required spellcheck="true" lang="{{ correo.idioma or 'es' }}"></div>
       <div class="c-12"><label>Mensaje</label><textarea name="cuerpo" id="cuerpo" rows="14" spellcheck="true" lang="{{ correo.idioma or 'es' }}">{{ correo.cuerpo }}</textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
-          <div class="ayuda" style="margin:0">La firma se agrega automáticamente (se edita en Configuración).</div>
+          <div class="ayuda" style="margin:0">La firma se agrega automáticamente ({{ 'tu imagen de Mi cuenta' if current_user.firma_imagen else 'se edita en Configuración o sube tu imagen en Mi cuenta' }}).</div>
           <button class="btn btn-sm" type="button" id="btn-ortografia">✓ Revisar ortografía</button>
         </div>
         <div id="panel-ortografia" class="panel-ortografia" hidden></div></div>
@@ -70,7 +70,7 @@
       <div class="preview-hoja">
         <div class="preview-cab" style="background:{{ empresa_global().color or '#373435' }};border-bottom:3px solid {{ empresa_global().color_acento or '#ED3237' }}">{{ empresa_global().nombre }}</div>
         <div class="preview-cuerpo" id="pv-cuerpo">{{ correo.cuerpo }}</div>
-        <div class="preview-firma">{{ firma }}</div>
+        {% if not current_user.firma_imagen %}<div class="preview-firma">{{ firma }}</div>{% endif %}
         {% if current_user.firma_imagen %}<div style="padding:0 18px 16px"><img src="{{ url_for('usuarios.ver_firma', ident=current_user.id) }}?v={{ current_user.firma_imagen }}" alt="Firma" style="max-width:100%;display:block"></div>{% endif %}
       </div>
       {% if correo.adjunto or correo.archivos %}

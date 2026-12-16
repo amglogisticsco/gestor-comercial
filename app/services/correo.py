@@ -41,7 +41,7 @@ _MESES_EN = ["January", "February", "March", "April", "May", "June", "July", "Au
              "November", "December"]
 _OPERACION_EN = {"Importación": "import", "Exportación": "export", "Zona Franca": "free trade zone", "OTM": "OTM",
                  "DTA": "DTA", "Proceso de aduana": "customs", "Etiquetado": "labeling", "Nacional": "domestic"}
-_MODALIDAD_EN = {"Marítimo": "ocean", "Aéreo": "air", "Terrestre": "land", "Multimodal": "multimodal"}
+_MODALIDAD_EN = {"Marítimo": "ocean", "Aéreo": "air", "Terrestre": "land", "Multimodal": "multimodal", "Solo servicio (sin transporte)": "service-only"}
 
 
 def _moneda_en(valor, codigo):

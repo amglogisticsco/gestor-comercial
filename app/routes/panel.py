@@ -71,6 +71,8 @@ def inicio():
             "anticipos_pendientes": len(por_cobrar),
         },
         recientes=cotizaciones[:6],
+        do_activos=Operacion.query.filter(Operacion.estado.in_(["abierto", "en_proceso"]))
+        .order_by(Operacion.id.desc()).all(),
         en_espera=en_espera[:6],
         por_cobrar=por_cobrar[:6],
         borradores=borradores[:6],

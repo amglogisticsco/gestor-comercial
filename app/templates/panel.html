@@ -49,6 +49,23 @@
     </div>
 
     <div class="tarjeta">
+      <div class="tarjeta-cab"><h2>DO activos <span class="small muted" style="font-weight:400">{{ do_activos|length }}</span></h2><a href="{{ url_for('operaciones.lista') }}" class="small">Ver todos</a></div>
+      {% if do_activos %}
+      <div class="tabla-envoltura"><table class="tabla">
+        <thead><tr><th>DO</th><th>Cliente</th><th>Etapa</th><th>ETA</th><th>Estado</th></tr></thead>
+        <tbody>{% for o in do_activos[:8] %}
+          <tr><td><a class="principal-celda" href="{{ url_for('operaciones.ver', ident=o.id) }}">{{ o.numero }}</a>
+              <div class="small muted">{{ o.tipo_operacion }}{% if o.modalidad %} · {{ o.modalidad }}{% endif %}</div></td>
+            <td>{{ o.cliente.razon_social }}</td>
+            <td class="small">{{ o.etapa_actual or 'Sin iniciar' }}</td>
+            <td class="small">{% if o.eta %}{% set dias = (o.eta - hoy()).days %}<span class="{{ 'txt-error' if dias < 0 and not o.hito_hecho('arribo') else '' }}">{{ o.eta|fecha }}</span>{% else %}—{% endif %}</td>
+            <td>{{ badge(o.estado, ESTADOS) }}</td></tr>
+        {% endfor %}</tbody></table></div>
+        {% if do_activos|length > 8 %}<div class="vacio" style="padding:12px"><a href="{{ url_for('operaciones.lista') }}">Ver los {{ do_activos|length }} DO activos</a></div>{% endif %}
+      {% else %}<div class="vacio">No hay DO activos.</div>{% endif %}
+    </div>
+
+    <div class="tarjeta">
       <div class="tarjeta-cab"><h2>Solicitudes de fondos por cobrar</h2><a href="{{ url_for('anticipos.lista') }}" class="small">Ver todos</a></div>
       {% if por_cobrar %}
       <div class="tabla-envoltura"><table class="tabla">

@@ -29,10 +29,20 @@ def lista():
                            estados=ESTADOS_COTIZACION)
 
 
+def _agentes_sin_ficha():
+    """Agentes internacionales que aún no tienen ficha de cliente (los que ya la tienen salen como clientes)."""
+    from ..models import Proveedor
+
+    con_ficha = {a for (a,) in db.session.query(Cliente.agente_id).filter(Cliente.agente_id.isnot(None))}
+    return [p for p in Proveedor.query.filter_by(activo=True, tipo="Agente internacional").order_by(Proveedor.nombre)
+            if p.id not in con_ficha]
+
+
 def _contexto_form(cot):
     return {
         "c": cot,
         "clientes": Cliente.query.filter_by(activo=True).order_by(Cliente.razon_social).all(),
+        "agentes_cotizan": _agentes_sin_ficha(),
         "servicios": Servicio.query.filter_by(activo=True).order_by(Servicio.nombre).all(),
         "tarifas": Tarifa.query.filter_by(activo=True).order_by(Tarifa.codigo).all(),
         "unidades": UNIDADES,
@@ -44,11 +54,18 @@ def _contexto_form(cot):
 
 
 def _guardar(cot):
-    cliente_id = request.form.get("cliente_id", type=int)
-    if not cliente_id or not db.session.get(Cliente, cliente_id):
+    from ..models import Proveedor, cliente_desde_agente
+
+    eleccion = request.form.get("cliente_id", "")
+    if eleccion.startswith("a") and eleccion[1:].isdigit():  # agente internacional o proveedor que pide cotización
+        agente = db.session.get(Proveedor, int(eleccion[1:]))
+        cliente = cliente_desde_agente(agente) if agente else None
+    else:
+        cliente = db.session.get(Cliente, int(eleccion)) if eleccion.isdigit() else None
+    if not cliente:
         flash("Selecciona un cliente.", "error")
         return False
-    cot.cliente_id = cliente_id
+    cot.cliente_id = cliente.id
     cot.fecha = a_fecha(request.form.get("fecha")) or date.today()
     cot.validez_dias = request.form.get("validez_dias", type=int) or 15
     cot.moneda = request.form.get("moneda", "COP")

@@ -162,6 +162,7 @@ class Cliente(db.Model):
     pais = db.Column(db.String(80), default="Colombia")
     fecha_nacimiento = db.Column(db.Date, nullable=True)
     idioma = db.Column(db.String(2), default="")  # idioma preferido para correos (es / en)
+    agente_id = db.Column(db.Integer, db.ForeignKey("proveedor.id"), nullable=True)  # si es un agente que cotiza
     notas = db.Column(db.Text, default="")
     activo = db.Column(db.Boolean, default=True)
     creado = db.Column(db.DateTime, default=datetime.now)
@@ -265,6 +266,23 @@ class Proveedor(db.Model):
     @property
     def es_transportista(self):
         return self.tipo in TIPOS_TRANSPORTISTA
+
+
+def cliente_desde_agente(agente):
+    """Un agente que pide cotización es también cliente: se reutiliza o se crea su ficha con los mismos datos."""
+    cliente = Cliente.query.filter_by(agente_id=agente.id).first()
+    if cliente:
+        return cliente
+    cliente = Cliente(razon_social=agente.nombre, nit=agente.nit, tratamiento=agente.tratamiento,
+                      contacto_nombre=agente.contacto_nombre, cargo=agente.cargo, email=agente.email,
+                      email_cc=agente.email_cc, telefono=agente.telefono, telefono_empresa=agente.telefono_empresa,
+                      direccion=agente.direccion, ciudad=agente.ciudad, pais=agente.pais or "",
+                      idioma=agente.idioma or ("en" if agente.es_agente else ""), agente_id=agente.id, activo=True,
+                      notas=f"{agente.tipo} del Directorio ({agente.codigo or agente.nombre}).")
+    db.session.add(cliente)
+    db.session.flush()
+    asignar_codigos()
+    return cliente
 
 
 def tipo_proveedor_sugerido(servicio):

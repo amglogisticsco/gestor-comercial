@@ -19,9 +19,10 @@
         <div class="c-6"><label>Cliente</label>
           <select name="cliente_id" id="cliente" required>
             <option value="">Selecciona un cliente…</option>
-            {% for cl in clientes %}<option value="{{ cl.id }}" data-exterior="{{ 1 if cl.es_exterior else 0 }}" data-pais="{{ cl.pais or '' }}" {{ 'selected' if cl.id == c.cliente_id }}>{{ cl.razon_social }}{% if cl.nit %} · {{ cl.nit }}{% endif %}</option>{% endfor %}
+            <optgroup label="Clientes">{% for cl in clientes %}<option value="{{ cl.id }}" data-exterior="{{ 1 if cl.es_exterior else 0 }}" data-pais="{{ cl.pais or '' }}" {{ 'selected' if cl.id == c.cliente_id }}>{{ cl.razon_social }}{% if cl.nit %} · {{ cl.nit }}{% endif %}{% if cl.agente_id %} · agente{% endif %}</option>{% endfor %}</optgroup>
+            {% if agentes_cotizan %}<optgroup label="Agentes internacionales">{% for a in agentes_cotizan %}{% set ext = (a.pais or '')|lower not in ('', 'colombia', 'co', 'col') %}<option value="a{{ a.id }}" data-exterior="{{ 1 if ext else 0 }}" data-pais="{{ a.pais or '' }}">{{ a.nombre }}{% if a.pais %} · {{ a.pais }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
           </select>
-          <div class="ayuda">¿No está? <a href="{{ url_for('clientes.nuevo') }}" target="_blank">Crear cliente</a> y recarga.</div></div>
+          <div class="ayuda">También puedes elegir un agente internacional del Directorio: queda registrado como cliente. ¿No está? <a href="{{ url_for('clientes.nuevo') }}" target="_blank">Crear cliente</a> y recarga.</div></div>
         <div class="c-3"><label>Tipo de operación</label><select name="tipo_operacion" id="proceso">{{ opciones(tipos, c.tipo_operacion) }}</select></div>
         <div class="c-3"><label>Modalidad</label><select name="modalidad">{{ opciones(modalidades, c.modalidad) }}</select></div>
         <div class="c-3"><label>Fecha</label><input type="date" name="fecha" value="{{ c.fecha.isoformat() if c.fecha }}"></div>

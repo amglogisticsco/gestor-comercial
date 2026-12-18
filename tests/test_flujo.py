@@ -978,3 +978,28 @@ def test_pegar_destinatarios_y_guardar_en_ficha(cliente_http):
         b = db.session.get(Correo, bid)
         assert b.para == "gerencia@ag.test" and b.cc == "ana@ag.test, luis@ag.test"
         assert db.session.get(Cliente, cid).email_cc == "ana@ag.test, luis@ag.test"
+
+
+def test_cotizar_a_un_agente(cliente_http):
+    from app.models import Proveedor
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        ag = Proveedor(nombre="CARIBBEAN FREIGHT LTD", tipo="Agente internacional", pais="Trinidad y Tobago",
+                       email="ops@cf.test", contacto_nombre="John Smith", tratamiento="Sr.")
+        db.session.add(ag)
+        db.session.commit()
+        ag_id = ag.id
+    assert f'value="a{ag_id}"' in c.get("/cotizaciones/nueva").get_data(as_text=True)
+    datos = {"cliente_id": f"a{ag_id}", "fecha": date.today().isoformat(), "validez_dias": "15", "moneda": "USD",
+             "iva_pct": "0", "item_servicio": [""], "item_descripcion": ["Flete"], "item_cantidad": ["1"],
+             "item_unidad": ["Servicio"], "item_precio": ["100"], "item_iva": ["0"]}
+    assert "COT-" in post(c, "/cotizaciones/nueva", datos).get_data(as_text=True)
+    with c.app.app_context():
+        cli = Cliente.query.filter_by(agente_id=ag_id).one()
+        assert cli.razon_social == "CARIBBEAN FREIGHT LTD" and cli.email == "ops@cf.test" and cli.idioma == "en"
+        assert cli.es_exterior and Cotizacion.query.one().cliente_id == cli.id
+    # Ya tiene ficha: ahora sale como cliente y no se duplica
+    html = c.get("/cotizaciones/nueva").get_data(as_text=True)
+    assert f'value="a{ag_id}"' not in html and "CARIBBEAN FREIGHT LTD" in html

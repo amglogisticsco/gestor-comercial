@@ -26,8 +26,8 @@ def inicio():
         meses.append({
             "nombre": MESES_CORTOS[m - 1], "cotizaciones": len(del_mes),
             "aceptadas": sum(1 for c in del_mes if c.estado == "aprobada"),
-            "usd": sum(c.total for c in del_mes if c.moneda == "USD"),
-            "cop": sum(c.total for c in del_mes if c.moneda == "COP"),
+            "usd": sum(c.total_servicios for c in del_mes if c.moneda == "USD"),
+            "cop": sum(c.total_servicios for c in del_mes if c.moneda == "COP"),
             "do": sum(1 for o in ops if o.fecha_apertura.month == m),
             "futuro": anio == hoy.year and m > hoy.month,
         })
@@ -40,7 +40,7 @@ def inicio():
         r["cotizaciones"] += 1
         if c.estado == "aprobada":
             r["aceptadas"] += 1
-            r["usd" if c.moneda == "USD" else "cop"] += c.total
+            r["usd" if c.moneda == "USD" else "cop"] += c.total_servicios
     for o in ops:
         clientes[o.cliente.razon_social]["do"] += 1
     top = sorted(clientes.items(), key=lambda x: (x[1]["aceptadas"], x[1]["usd"], x[1]["cop"], x[1]["cotizaciones"]),
@@ -76,5 +76,5 @@ def inicio():
                            por_modalidad=por_modalidad, rent=rent, rent_total=dict(rent_total),
                            kpi={"cotizaciones": len(cots), "aceptadas": len(aceptadas), "decididas": len(decididas),
                                 "tasa": round(len(aceptadas) / len(decididas) * 100) if decididas else None,
-                                "usd": sum(c.total for c in aceptadas if c.moneda == "USD"),
-                                "cop": sum(c.total for c in aceptadas if c.moneda == "COP"), "do": len(ops)})
+                                "usd": sum(c.total_servicios for c in aceptadas if c.moneda == "USD"),
+                                "cop": sum(c.total_servicios for c in aceptadas if c.moneda == "COP"), "do": len(ops)})

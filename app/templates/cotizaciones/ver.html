@@ -41,11 +41,12 @@
       <div class="totales num">
         <div><span class="muted">Subtotal</span><span>{{ c.subtotal|moneda(c.moneda) }}</span></div>
         <div><span class="muted">Impuestos</span><span>{{ c.iva|moneda(c.moneda) }}</span></div>
+        {% if c.suma_tributos %}<div><span class="muted">Tributos aduaneros (DIAN) estimados</span><span>{{ c.trib_en_moneda|moneda(c.moneda) }}</span></div>{% endif %}
         <div class="total"><span>Total</span><span>{{ c.total|moneda(c.moneda) }}</span></div>
       </div>
     </div>
     {% if c.incluye_tributos %}
-    <div class="tarjeta"><div class="tarjeta-cab"><h2>Estimado de tributos (DIAN)</h2><span class="small muted">{% if c.trib_partida %}Partida {{ c.trib_partida }} · {% endif %}Aparte del total · TRM {{ c.trib_trm|numero }}</span></div>
+    <div class="tarjeta"><div class="tarjeta-cab"><h2>Estimado de tributos (DIAN)</h2><span class="small muted">{% if c.trib_partida %}Partida {{ c.trib_partida }} · {% endif %}{{ 'Sumado al total' if c.suma_tributos else 'Aparte del total' }} · TRM DIAN {{ c.trib_trm|numero }}</span></div>
       <div class="totales num">
         <div><span class="muted">CIF (FOB {{ c.trib_fob|moneda('USD') }} + flete + seguro)</span><span>{{ c.trib_cif|moneda('USD') }}</span></div>
         <div><span class="muted">Base gravable</span><span>{{ c.trib_base|moneda('COP') }}</span></div>

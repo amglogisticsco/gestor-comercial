@@ -88,7 +88,7 @@
         <div class="c-2"><label>Flete</label><input type="text" name="trib_flete" class="trib-cot" value="{{ c.trib_flete|crudo }}" inputmode="decimal"></div>
         <div class="c-2"><label>Seguro</label><input type="text" name="trib_seguro" class="trib-cot" value="{{ c.trib_seguro|crudo }}" inputmode="decimal"></div>
         <div class="c-2"><label>Otros gastos</label><input type="text" name="trib_otros" class="trib-cot" value="{{ c.trib_otros|crudo }}" inputmode="decimal"></div>
-        <div class="c-2"><label>TRM</label><input type="text" name="trib_trm" class="trib-cot" value="{{ c.trib_trm|crudo }}" inputmode="decimal" placeholder="3.950,50"></div>
+        <div class="c-2"><label title="Tasa de cambio que publica la DIAN para liquidar tributos">TRM DIAN</label><input type="text" name="trib_trm" class="trib-cot" value="{{ c.trib_trm|crudo }}" inputmode="decimal" placeholder="3.950,50"></div>
         <div class="c-1"><label>Arancel %</label><input type="text" name="trib_arancel_pct" class="trib-cot" value="{{ c.trib_arancel_pct|numero }}" inputmode="decimal"></div>
         <div class="c-1"><label>IVA %</label><input type="text" name="trib_iva_pct" class="trib-cot" value="{{ c.trib_iva_pct|numero if c.trib_iva_pct is not none else 19 }}" inputmode="decimal"></div>
       </div>
@@ -99,7 +99,8 @@
         <div><div class="small muted">IVA</div><strong id="lq-iva">—</strong></div>
         <div><div class="small muted">Total tributos</div><strong id="lq-total">—</strong></div>
       </div>
-      <div class="ayuda">En el PDF sale aparte del total de tus servicios, con el cálculo paso a paso, para que el cliente vea cómo se liquidan.</div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" name="trib_en_total" id="trib_en_total" value="1" {{ 'checked' if c.trib_en_total is not false }}> Sumar los tributos al total de la cotización</label>
+      <div class="ayuda">En el PDF sale la línea «Tributos aduaneros (DIAN) estimados» antes del total, y el recuadro con el cálculo paso a paso. Si la cotización está en dólares, se pasan a dólares con la TRM.</div>
     </div>
   </div>
 
@@ -122,6 +123,7 @@
     <div class="totales num">
       <div><span class="muted">Subtotal</span><span id="t-sub">0</span></div>
       <div><span class="muted">Impuestos</span><span id="t-iva">0</span></div>
+      <div id="fila-trib" hidden><span class="muted">Tributos aduaneros (DIAN) estimados</span><span id="t-trib">0</span></div>
       <div class="total"><span>Total</span><span id="t-total">0</span></div>
     </div>
   </div>
@@ -217,12 +219,25 @@ function pintarControl(tr) {
   const pro = document.getElementById('proceso').value;
   if (t && t.proceso && pro && t.proceso !== pro) avisos.push('<span style="color:var(--alerta)">tarifa de ' + t.proceso + '</span>');
   if (t && t.estado !== 'vigente') avisos.push('<span style="color:var(--error);font-weight:600">tarifa ' + ESTADO_TXT[t.estado] + (t.hasta ? ' (hasta ' + t.hasta + ')' : '') + '</span>');
-  if (t && t.moneda !== document.getElementById('moneda').value) avisos.push('<span style="color:var(--error);font-weight:600">la tarifa está en ' + t.moneda + '</span>');
+  if (t && t.moneda !== document.getElementById('moneda').value) avisos.push(convertidaConTrm(t)
+    ? '<span style="color:var(--info)">' + t.moneda + ' convertida con TRM DIAN</span>'
+    : '<span style="color:var(--error);font-weight:600">la tarifa está en ' + t.moneda + (document.getElementById('moneda').value === 'COP' ? ': escribe la TRM DIAN para convertirla' : '') + '</span>');
   if (t && !avisos.length) avisos.push('<span style="color:var(--ok)">✓</span>');
   aviso.innerHTML = avisos.join(' · ');
 }
 
 const cuerpo = document.getElementById('items');
+// Importación en pesos: una tarifa en dólares se convierte con la TRM DIAN
+function trmDian() { return aNumero((document.querySelector('[name=trib_trm]') || {}).value); }
+function precioTarifa(t) {
+  if (!t || !t.valor) return t ? t.valor : 0;
+  const enPesos = document.getElementById('moneda').value === 'COP';
+  if (enPesos && t.moneda !== 'COP' && trmDian()) return Math.round(t.valor * trmDian());
+  return t.valor;
+}
+function convertidaConTrm(t) {
+  return t && t.moneda !== 'COP' && document.getElementById('moneda').value === 'COP' && trmDian();
+}
 
 function aNumero(v) {
   // 6.309.504 · 6,309,504 · 1.250.000,50 · 1,250,000.50 · 2,5
@@ -248,7 +263,20 @@ function recalcular() {
   const iva = base * aNumero(document.getElementById('iva_pct').value) / 100;
   document.getElementById('t-sub').textContent = formato(sub);
   document.getElementById('t-iva').textContent = formato(iva);
-  document.getElementById('t-total').textContent = formato(sub + iva);
+  const trib = tributosEnMoneda();
+  document.getElementById('fila-trib').hidden = !trib;
+  document.getElementById('t-trib').textContent = formato(trib);
+  document.getElementById('t-total').textContent = formato(sub + iva + trib);
+}
+// Tributos estimados en la moneda de la cotización, si se suman al total
+function tributosEnMoneda() {
+  if (document.getElementById('proceso').value !== 'Importación' || !document.getElementById('trib_en_total').checked) return 0;
+  const v = n => aNumero(document.querySelector('[name=' + n + ']').value);
+  const trm = v('trib_trm'), cif = v('trib_fob') + v('trib_flete') + v('trib_seguro') + v('trib_otros');
+  if (!cif || !trm) return 0;
+  const base = Math.round(cif * trm), arancel = Math.round(base * v('trib_arancel_pct') / 100);
+  const total = arancel + Math.round((base + arancel) * v('trib_iva_pct') / 100);
+  return document.getElementById('moneda').value === 'COP' ? total : Math.round(total / trm * 100) / 100;
 }
 function agregarFila(d) {
   const tr = document.getElementById('fila').content.firstElementChild.cloneNode(true);
@@ -266,7 +294,8 @@ function agregarFila(d) {
   tr.querySelector('.sel-tarifa').addEventListener('change', e => {
     const t = TARIFAS.find(x => String(x.id) === e.target.value);
     tr.querySelector('[name=item_tarifa]').value = t ? t.id : '';
-    if (t && t.valor) tr.querySelector('[name=item_precio]').value = t.valor;
+    if (t && t.valor) tr.querySelector('[name=item_precio]').value = precioTarifa(t);
+    if (convertidaConTrm(t)) tr.querySelector('[name=item_obs]').value = 'US$ ' + Number(t.valor).toLocaleString('es-CO') + ' × TRM DIAN';
     pintarControl(tr); recalcular();
   });
   tr.querySelectorAll('input,select').forEach(el => el.addEventListener('input', recalcular));
@@ -278,7 +307,7 @@ document.getElementById('agregar-servicio').addEventListener('change', e => {
   const t = buscarTarifa(e.target.value);
   cuerpo.querySelectorAll('tr').forEach(tr => { if (!tr.querySelector('[name=item_descripcion]').value.trim()) tr.remove(); });
   agregarFila({servicio: e.target.value, tarifa: t ? t.id : '', descripcion: s.nombre,
-               cantidad: 1, unidad: s.unidad, precio: t && t.valor ? t.valor : s.precio, iva: s.iva,
+               cantidad: 1, unidad: s.unidad, precio: t && t.valor ? precioTarifa(t) : s.precio, iva: s.iva,
                obs: t && t.estado !== 'vigente' ? 'Sujeto a confirmación' : ''});
   if (t && t.flete && !document.getElementById('transportista').value) document.getElementById('transportista').value = t.proveedor;
   e.target.value = '';
@@ -297,7 +326,8 @@ function liquidarTributos() {
   document.getElementById('lq-iva').textContent = base ? cop(iva) : '—';
   document.getElementById('lq-total').textContent = base ? cop(arancel + iva) : '—';
 }
-document.querySelectorAll('.trib-cot').forEach(el => el.addEventListener('input', liquidarTributos));
+document.querySelectorAll('.trib-cot').forEach(el => el.addEventListener('input', () => { liquidarTributos(); recalcular(); }));
+document.getElementById('trib_en_total').addEventListener('change', recalcular);
 // Partida arancelaria: con la base propia se llenan arancel e IVA
 const PARTIDAS = { {% for p in partidas %}{{ p.codigo|tojson }}: {{ {"descripcion": p.descripcion, "arancel": p.arancel_pct, "iva": p.iva_pct}|tojson }},{% endfor %} };
 document.getElementById('trib_partida').addEventListener('input', e => {
@@ -311,7 +341,28 @@ document.getElementById('trib_partida').addEventListener('input', e => {
   info.innerHTML = '<span class="txt-ok">✓ ' + (p.descripcion || codigo) + ' · arancel ' + p.arancel + ' % · IVA ' + p.iva + ' %</span>';
   liquidarTributos();
 });
-const mostrarTribCot = () => { document.getElementById('bloque-trib-cot').hidden = document.getElementById('proceso').value !== 'Importación'; };
+const mostrarTribCot = () => { document.getElementById('bloque-trib-cot').hidden = document.getElementById('proceso').value !== 'Importación'; recalcular(); };
+// Al elegir Importación, la cotización pasa a pesos (los tributos se pagan en pesos y el cliente ve todo en COP)
+document.getElementById('proceso').addEventListener('change', e => {
+  const moneda = document.getElementById('moneda');
+  if (e.target.value === 'Importación' && moneda.value !== 'COP') {
+    moneda.value = 'COP'; moneda.dispatchEvent(new Event('change'));
+    const aviso = document.getElementById('aviso-iva');
+    if (aviso) aviso.textContent = 'Importación: cotización en pesos (COP).';
+  }
+});
+// Al escribir la TRM DIAN, las tarifas en dólares de las líneas se recalculan a pesos
+document.querySelector('[name=trib_trm]').addEventListener('change', () => {
+  cuerpo.querySelectorAll('tr').forEach(tr => {
+    const t = TARIFAS.find(x => String(x.id) === tr.querySelector('[name=item_tarifa]').value);
+    if (convertidaConTrm(t)) {
+      tr.querySelector('[name=item_precio]').value = precioTarifa(t);
+      tr.querySelector('[name=item_obs]').value = 'US$ ' + Number(t.valor).toLocaleString('es-CO') + ' × TRM DIAN';
+    }
+    pintarControl(tr);
+  });
+  recalcular();
+});
 document.getElementById('proceso').addEventListener('change', mostrarTribCot);
 mostrarTribCot(); liquidarTributos();
 const IVA_DEFECTO = {{ empresa_global().iva_pct|tojson }};
@@ -332,13 +383,15 @@ document.getElementById('tarifa-base').addEventListener('change', e => {
   document.getElementById('origen').value = t.origen;
   document.getElementById('destino').value = t.destino;
   if (t.flete) document.getElementById('transportista').value = t.proveedor;
-  document.getElementById('moneda').value = t.moneda;
+  // En importación se cotiza en pesos: la tarifa en dólares se convierte con la TRM DIAN
+  if (document.getElementById('proceso').value !== 'Importación') document.getElementById('moneda').value = t.moneda;
   // agrega el servicio de la tarifa si aún no está en la lista
   const ya = [...cuerpo.querySelectorAll('[name=item_servicio]')].some(i => String(i.value) === String(t.servicio));
   if (!ya) {
     cuerpo.querySelectorAll('tr').forEach(tr => { if (!tr.querySelector('[name=item_descripcion]').value.trim()) tr.remove(); });
     const s = CATALOGO[t.servicio] || {};
-    agregarFila({servicio: t.servicio, tarifa: t.id, descripcion: s.nombre || t.codigo, cantidad: 1, unidad: s.unidad, precio: t.valor, iva: s.iva});
+    agregarFila({servicio: t.servicio, tarifa: t.id, descripcion: s.nombre || t.codigo, cantidad: 1, unidad: s.unidad, precio: precioTarifa(t), iva: s.iva,
+                 obs: convertidaConTrm(t) ? 'US$ ' + Number(t.valor).toLocaleString('es-CO') + ' × TRM DIAN' : ''});
   }
   aviso.innerHTML = t.estado === 'vigente' ? '' : '<span style="color:var(--error);font-weight:600">Atención: esta tarifa está ' + ESTADO_TXT[t.estado] + '.</span>';
   recalcular();
@@ -363,7 +416,8 @@ document.getElementById('btn-tarifas-cliente').addEventListener('click', () => {
     const t = buscarTarifa(id), s = CATALOGO[id] || {};
     if (!t) return;
     agregarFila({servicio: id, tarifa: t.id, descripcion: s.nombre || t.codigo, cantidad: 1, unidad: s.unidad,
-                 precio: t.valor, iva: s.iva, obs: t.estado !== 'vigente' ? 'Sujeto a confirmación' : ''});
+                 precio: precioTarifa(t), iva: s.iva,
+                 obs: [t.estado !== 'vigente' ? 'Sujeto a confirmación' : '', convertidaConTrm(t) ? 'US$ ' + Number(t.valor).toLocaleString('es-CO') + ' × TRM DIAN' : ''].filter(Boolean).join(' · ')});
     if (t.flete && !document.getElementById('transportista').value) document.getElementById('transportista').value = t.proveedor;
     agregadas++;
   });

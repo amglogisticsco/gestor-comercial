@@ -478,6 +478,7 @@ class Cotizacion(db.Model):
     trib_arancel_pct = db.Column(db.Float, default=0)
     trib_iva_pct = db.Column(db.Float, default=19)
     trib_partida = db.Column(db.String(20), default="")  # partida arancelaria (ej. 6403.99.90.00)
+    trib_en_total = db.Column(db.Boolean, default=True)  # sumar los tributos estimados al total de la cotización
     moneda = db.Column(db.String(3), default="USD")
     iva_pct = db.Column(db.Float, default=19.0)
     notas = db.Column(db.Text, default="")
@@ -527,8 +528,27 @@ class Cotizacion(db.Model):
         return round(sum(i.impuesto(self.iva_pct) for i in self.items), 2)
 
     @property
-    def total(self):
+    def total_servicios(self):
+        """Lo que cobra AMG (servicios + su IVA), sin tributos aduaneros: para informes y rentabilidad."""
         return round(self.subtotal + self.iva, 2)
+
+    @property
+    def trib_en_moneda(self):
+        """Tributos estimados en la moneda de la cotización (en dólares: pesos ÷ TRM)."""
+        if not self.incluye_tributos:
+            return 0.0
+        if (self.moneda or "COP") == "COP":
+            return float(self.trib_total)
+        return round(self.trib_total / self.trib_trm, 2)
+
+    @property
+    def suma_tributos(self):
+        return self.incluye_tributos and self.trib_en_total is not False
+
+    @property
+    def total(self):
+        """Total de la cotización: servicios + IVA, más los tributos estimados si se eligió sumarlos."""
+        return round(self.total_servicios + (self.trib_en_moneda if self.suma_tributos else 0), 2)
 
     @property
     def vence(self):

@@ -1024,7 +1024,7 @@ def test_tributos_en_cotizacion_importacion(cliente_http):
         impo, expo = Cotizacion.query.order_by(Cotizacion.id).all()
         assert impo.trib_cif == 11300 and impo.trib_base == 45_200_000 and impo.trib_arancel == 4_520_000
         assert impo.trib_iva == round((45_200_000 + 4_520_000) * 0.19) and impo.incluye_tributos
-        assert impo.total == 300  # los tributos van aparte del total
+        assert impo.total == 300  # casilla sin marcar: los tributos van aparte del total
         assert not expo.incluye_tributos and expo.trib_fob == 0  # en exportación no se guardan
         impo_id = impo.id
     html = c.get(f"/cotizaciones/{impo_id}").get_data(as_text=True)
@@ -1060,3 +1060,26 @@ def test_base_de_partidas(cliente_http):
     # Base de partidas: agregar, buscar y quitar
     post(c, "/partidas/", {"codigo": "8471300000", "descripcion": "Computadores portátiles", "arancel_pct": "0", "iva_pct": "0"})
     assert "8471.30.00.00" in c.get("/partidas/?q=portátil").get_data(as_text=True)
+
+
+
+def test_tributos_sumados_al_total(cliente_http):
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Tutto Mare")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+    datos = {"cliente_id": str(cid), "fecha": date.today().isoformat(), "validez_dias": "15", "moneda": "USD",
+             "iva_pct": "0", "tipo_operacion": "Importación", "item_servicio": [""], "item_descripcion": ["Agenciamiento"],
+             "item_cantidad": ["1"], "item_unidad": ["Servicio"], "item_precio": ["300"], "item_iva": ["0"],
+             "trib_fob": "1000", "trib_trm": "4000", "trib_arancel_pct": "10", "trib_iva_pct": "19", "trib_en_total": "1"}
+    post(c, "/cotizaciones/nueva", datos)
+    with c.app.app_context():
+        cot = Cotizacion.query.one()
+        # 1.000 USD × 4.000 = 4.000.000; arancel 400.000; IVA 19 % de 4.400.000 = 836.000 → 1.236.000 COP = 309 USD
+        assert cot.trib_total == 1_236_000 and cot.trib_en_moneda == 309 and cot.total == 609
+        assert cot.total_servicios == 300  # informes y rentabilidad solo cuentan lo de AMG
+        cid_cot = cot.id
+    assert "Tributos aduaneros (DIAN) estimados" in c.get(f"/cotizaciones/{cid_cot}").get_data(as_text=True)

@@ -101,6 +101,7 @@ def _guardar(cot):
             continue
         defecto = 19 if campo == "trib_iva_pct" else 0
         setattr(cot, campo, a_numero(request.form.get(campo), defecto) if impo else defecto)
+    cot.trib_en_total = request.form.get("trib_en_total") == "1" if impo else True
     if impo and cot.trib_partida:
         _recordar_partida(cot)
     tarifa_base = db.session.get(Tarifa, request.form.get("tarifa_id", type=int) or 0)
@@ -200,7 +201,7 @@ def duplicar(ident):
     origen = obtener(Cotizacion, ident)
     copia = Cotizacion(numero=numero_cotizacion(), cliente_id=origen.cliente_id, fecha=date.today(),
                        validez_dias=origen.validez_dias, moneda=origen.moneda, iva_pct=origen.iva_pct)
-    for campo in CAMPOS_TEXTO + CAMPOS_TRIBUTOS:
+    for campo in CAMPOS_TEXTO + CAMPOS_TRIBUTOS + ["trib_en_total"]:
         setattr(copia, campo, getattr(origen, campo))
     copia.tarifa_id = origen.tarifa_id
     copia.items = [ItemCotizacion(orden=i.orden, descripcion=i.descripcion, cantidad=i.cantidad, unidad=i.unidad,
@@ -224,7 +225,7 @@ def crear_revision(ident):
     nueva = Cotizacion(numero=f"{origen.numero_base}-R{numero_rev}", revision=numero_rev, revisa_a_id=origen.id,
                        cliente_id=origen.cliente_id, fecha=date.today(), validez_dias=origen.validez_dias,
                        moneda=origen.moneda, iva_pct=origen.iva_pct, estado="borrador", tarifa_id=origen.tarifa_id)
-    for campo in CAMPOS_TEXTO + CAMPOS_TRIBUTOS:
+    for campo in CAMPOS_TEXTO + CAMPOS_TRIBUTOS + ["trib_en_total"]:
         setattr(nueva, campo, getattr(origen, campo))
     nueva.items = [ItemCotizacion(orden=i.orden, descripcion=i.descripcion, cantidad=i.cantidad, unidad=i.unidad,
                                   precio=i.precio, aplica_iva=i.aplica_iva, servicio_id=i.servicio_id,

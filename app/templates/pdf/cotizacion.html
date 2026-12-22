@@ -52,6 +52,21 @@
   </table>
 </div>
 
+{% if c.incluye_tributos %}
+<div class="bloque">
+  <div class="barra">Estimado de tributos aduaneros (DIAN) · no incluido en el total de la cotización</div>
+  <table class="ficha">
+    <tr><td class="k">Valor FOB</td><td class="v der num">{{ c.trib_fob|moneda('USD') }}</td><td class="k">Base gravable (CIF × TRM)</td><td class="v der num">{{ c.trib_base|moneda('COP') }}</td></tr>
+    <tr><td class="k">Flete</td><td class="v der num">{{ c.trib_flete|moneda('USD') }}</td><td class="k">Arancel ({{ c.trib_arancel_pct|numero }} %)</td><td class="v der num">{{ c.trib_arancel|moneda('COP') }}</td></tr>
+    <tr><td class="k">Seguro</td><td class="v der num">{{ c.trib_seguro|moneda('USD') }}</td><td class="k">Base IVA (base + arancel)</td><td class="v der num">{{ (c.trib_base + c.trib_arancel)|moneda('COP') }}</td></tr>
+    {% if c.trib_otros %}<tr><td class="k">Otros gastos</td><td class="v der num">{{ c.trib_otros|moneda('USD') }}</td><td class="k"></td><td class="v"></td></tr>{% endif %}
+    <tr><td class="k"><strong>Valor CIF</strong></td><td class="v der num"><strong>{{ c.trib_cif|moneda('USD') }}</strong></td><td class="k">IVA ({{ c.trib_iva_pct|numero }} %)</td><td class="v der num">{{ c.trib_iva|moneda('COP') }}</td></tr>
+    <tr><td class="k">TRM utilizada</td><td class="v der num">$ {{ c.trib_trm|numero }}</td><td class="k"><strong>Total tributos estimados</strong></td><td class="v der num"><strong>{{ c.trib_total|moneda('COP') }}</strong></td></tr>
+  </table>
+  <p class="obs" style="margin-top:5px">Valores estimados con la TRM indicada. Los tributos definitivos se liquidan con la TRM vigente el día de la presentación de la declaración de importación y según la clasificación arancelaria de la mercancía; se pagan directamente a la DIAN.</p>
+</div>
+{% endif %}
+
 {% if c.nota_tarifas %}<div class="nota"><strong>Nota:</strong> {{ c.nota_tarifas }}</div>{% endif %}
 
 {% set lineas = (c.condiciones or '').splitlines()|map('trim')|select|list %}

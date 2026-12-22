@@ -76,6 +76,29 @@
     </div>
   </div>
 
+  <div class="tarjeta" id="bloque-trib-cot" {{ 'hidden' if c.tipo_operacion != 'Importación' }}>
+    <div class="seccion-form">
+      <h3>Estimado de tributos aduaneros (DIAN) <span class="opc" style="text-transform:none;letter-spacing:0;font-weight:400">· opcional, solo importación · valores en USD</span></h3>
+      <div class="form-grid">
+        <div class="c-2"><label>Valor FOB</label><input type="text" name="trib_fob" class="trib-cot" value="{{ c.trib_fob|crudo }}" inputmode="decimal"></div>
+        <div class="c-2"><label>Flete</label><input type="text" name="trib_flete" class="trib-cot" value="{{ c.trib_flete|crudo }}" inputmode="decimal"></div>
+        <div class="c-2"><label>Seguro</label><input type="text" name="trib_seguro" class="trib-cot" value="{{ c.trib_seguro|crudo }}" inputmode="decimal"></div>
+        <div class="c-2"><label>Otros gastos</label><input type="text" name="trib_otros" class="trib-cot" value="{{ c.trib_otros|crudo }}" inputmode="decimal"></div>
+        <div class="c-2"><label>TRM</label><input type="text" name="trib_trm" class="trib-cot" value="{{ c.trib_trm|crudo }}" inputmode="decimal" placeholder="3.950,50"></div>
+        <div class="c-1"><label>Arancel %</label><input type="text" name="trib_arancel_pct" class="trib-cot" value="{{ c.trib_arancel_pct|numero }}" inputmode="decimal"></div>
+        <div class="c-1"><label>IVA %</label><input type="text" name="trib_iva_pct" class="trib-cot" value="{{ c.trib_iva_pct|numero if c.trib_iva_pct is not none else 19 }}" inputmode="decimal"></div>
+      </div>
+      <div class="preview num liquidacion" id="liq-cot">
+        <div><div class="small muted">CIF (USD)</div><strong id="lq-cif">—</strong></div>
+        <div><div class="small muted">Base gravable (COP)</div><strong id="lq-base">—</strong></div>
+        <div><div class="small muted">Arancel</div><strong id="lq-arancel">—</strong></div>
+        <div><div class="small muted">IVA</div><strong id="lq-iva">—</strong></div>
+        <div><div class="small muted">Total tributos</div><strong id="lq-total">—</strong></div>
+      </div>
+      <div class="ayuda">En el PDF sale aparte del total de tus servicios, con el cálculo paso a paso, para que el cliente vea cómo se liquidan.</div>
+    </div>
+  </div>
+
   <div class="tarjeta">
     <div class="tarjeta-cab"><h2>Servicios cotizados</h2>
       <div class="acciones"><span class="small muted" id="aviso-iva"></span><label style="margin:0" class="small">IVA %</label><input type="text" name="iva_pct" id="iva_pct" value="{{ c.iva_pct|numero }}" style="width:70px;height:32px"></div></div>
@@ -257,6 +280,23 @@ document.getElementById('agregar-servicio').addEventListener('change', e => {
   e.target.value = '';
 });
 document.getElementById('iva_pct').addEventListener('input', recalcular);
+// Estimado de tributos: solo en importación
+function liquidarTributos() {
+  const v = n => aNumero(document.querySelector('[name=' + n + ']').value);
+  const cif = v('trib_fob') + v('trib_flete') + v('trib_seguro') + v('trib_otros');
+  const base = Math.round(cif * v('trib_trm')), arancel = Math.round(base * v('trib_arancel_pct') / 100);
+  const iva = Math.round((base + arancel) * v('trib_iva_pct') / 100);
+  const cop = n => '$ ' + n.toLocaleString('es-CO');
+  document.getElementById('lq-cif').textContent = cif ? 'US$ ' + cif.toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '—';
+  document.getElementById('lq-base').textContent = base ? cop(base) : '—';
+  document.getElementById('lq-arancel').textContent = base ? cop(arancel) : '—';
+  document.getElementById('lq-iva').textContent = base ? cop(iva) : '—';
+  document.getElementById('lq-total').textContent = base ? cop(arancel + iva) : '—';
+}
+document.querySelectorAll('.trib-cot').forEach(el => el.addEventListener('input', liquidarTributos));
+const mostrarTribCot = () => { document.getElementById('bloque-trib-cot').hidden = document.getElementById('proceso').value !== 'Importación'; };
+document.getElementById('proceso').addEventListener('change', mostrarTribCot);
+mostrarTribCot(); liquidarTributos();
 const IVA_DEFECTO = {{ empresa_global().iva_pct|tojson }};
 document.getElementById('proceso').addEventListener('change', () => cuerpo.querySelectorAll('tr').forEach(pintarControl));
 document.getElementById('cliente').addEventListener('change', () => cuerpo.querySelectorAll('tr').forEach(pintarControl));

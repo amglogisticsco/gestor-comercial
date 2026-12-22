@@ -13,6 +13,7 @@ from . import a_fecha, a_numero, obtener
 
 bp = Blueprint("cotizaciones", __name__, url_prefix="/cotizaciones")
 
+CAMPOS_TRIBUTOS = ["trib_fob", "trib_flete", "trib_seguro", "trib_otros", "trib_trm", "trib_arancel_pct", "trib_iva_pct"]
 CAMPOS_TEXTO = ["ejecutivo", "condicion_pago", "tipo_operacion", "modalidad", "incoterm", "origen", "destino", "puerto_origen", "puerto_destino", "ruta",
                 "mercancia", "tipo_carga", "contenedor", "transportista", "bultos", "peso_kg", "peso_vol",
                 "volumen_m3", "dimensiones", "tiempo_transito", "dias_libres_origen", "dias_libres_destino",
@@ -72,6 +73,10 @@ def _guardar(cot):
     cot.iva_pct = a_numero(request.form.get("iva_pct"), 0)
     for campo in CAMPOS_TEXTO:
         setattr(cot, campo, request.form.get(campo, "").strip())
+    for campo in CAMPOS_TRIBUTOS:  # estimado de tributos: solo se guarda en importación
+        defecto = 19 if campo == "trib_iva_pct" else 0
+        valor = a_numero(request.form.get(campo), defecto) if cot.tipo_operacion == "Importación" else defecto
+        setattr(cot, campo, valor)
     tarifa_base = db.session.get(Tarifa, request.form.get("tarifa_id", type=int) or 0)
     cot.tarifa_id = tarifa_base.id if tarifa_base else None
 
@@ -169,7 +174,7 @@ def duplicar(ident):
     origen = obtener(Cotizacion, ident)
     copia = Cotizacion(numero=numero_cotizacion(), cliente_id=origen.cliente_id, fecha=date.today(),
                        validez_dias=origen.validez_dias, moneda=origen.moneda, iva_pct=origen.iva_pct)
-    for campo in CAMPOS_TEXTO:
+    for campo in CAMPOS_TEXTO + CAMPOS_TRIBUTOS:
         setattr(copia, campo, getattr(origen, campo))
     copia.tarifa_id = origen.tarifa_id
     copia.items = [ItemCotizacion(orden=i.orden, descripcion=i.descripcion, cantidad=i.cantidad, unidad=i.unidad,
@@ -193,7 +198,7 @@ def crear_revision(ident):
     nueva = Cotizacion(numero=f"{origen.numero_base}-R{numero_rev}", revision=numero_rev, revisa_a_id=origen.id,
                        cliente_id=origen.cliente_id, fecha=date.today(), validez_dias=origen.validez_dias,
                        moneda=origen.moneda, iva_pct=origen.iva_pct, estado="borrador", tarifa_id=origen.tarifa_id)
-    for campo in CAMPOS_TEXTO:
+    for campo in CAMPOS_TEXTO + CAMPOS_TRIBUTOS:
         setattr(nueva, campo, getattr(origen, campo))
     nueva.items = [ItemCotizacion(orden=i.orden, descripcion=i.descripcion, cantidad=i.cantidad, unidad=i.unidad,
                                   precio=i.precio, aplica_iva=i.aplica_iva, servicio_id=i.servicio_id,

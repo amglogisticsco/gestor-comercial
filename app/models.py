@@ -469,6 +469,14 @@ class Cotizacion(db.Model):
     tiempo_transito = db.Column(db.String(40), default="")
     dias_libres_origen = db.Column(db.String(20), default="")
     dias_libres_destino = db.Column(db.String(20), default="")
+    # Estimado de tributos aduaneros (solo importación): valores en USD, resultado en pesos
+    trib_fob = db.Column(db.Float, default=0)
+    trib_flete = db.Column(db.Float, default=0)
+    trib_seguro = db.Column(db.Float, default=0)
+    trib_otros = db.Column(db.Float, default=0)
+    trib_trm = db.Column(db.Float, default=0)
+    trib_arancel_pct = db.Column(db.Float, default=0)
+    trib_iva_pct = db.Column(db.Float, default=19)
     moneda = db.Column(db.String(3), default="USD")
     iva_pct = db.Column(db.Float, default=19.0)
     notas = db.Column(db.Text, default="")
@@ -487,6 +495,31 @@ class Cotizacion(db.Model):
     @property
     def subtotal(self):
         return round(sum(i.total for i in self.items), 2)
+
+    # --- Estimado de tributos (DIAN), en pesos
+    @property
+    def trib_cif(self):
+        return round((self.trib_fob or 0) + (self.trib_flete or 0) + (self.trib_seguro or 0) + (self.trib_otros or 0), 2)
+
+    @property
+    def trib_base(self):
+        return round(self.trib_cif * (self.trib_trm or 0))
+
+    @property
+    def trib_arancel(self):
+        return round(self.trib_base * (self.trib_arancel_pct or 0) / 100)
+
+    @property
+    def trib_iva(self):
+        return round((self.trib_base + self.trib_arancel) * (self.trib_iva_pct or 0) / 100)
+
+    @property
+    def trib_total(self):
+        return self.trib_arancel + self.trib_iva
+
+    @property
+    def incluye_tributos(self):
+        return self.tipo_operacion == "Importación" and self.trib_cif > 0 and (self.trib_trm or 0) > 0
 
     @property
     def iva(self):

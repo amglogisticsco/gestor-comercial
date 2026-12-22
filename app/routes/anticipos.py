@@ -84,6 +84,9 @@ def _desde_cotizacion(a, cot):
     a.tipo_operacion = cot.tipo_operacion or "Importación"
     a.modalidad, a.origen, a.destino = cot.modalidad, cot.origen, cot.destino
     a.tipo_mercancia = cot.mercancia
+    if cot.incluye_tributos:  # el estimado de tributos de la cotización pasa a la solicitud
+        a.fob, a.flete, a.seguro, a.otros_cif = cot.trib_fob, cot.trib_flete, cot.trib_seguro, cot.trib_otros
+        a.trm, a.arancel_pct, a.iva_tributo_pct = cot.trib_trm, cot.trib_arancel_pct, cot.trib_iva_pct
     a.concepto = f"Solicitud de fondos – cotización {cot.numero}"
     grupos = {s.id: s.grupo for s in Servicio.query.all()}
     a.items = []

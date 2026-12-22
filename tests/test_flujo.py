@@ -1003,3 +1003,33 @@ def test_cotizar_a_un_agente(cliente_http):
     # Ya tiene ficha: ahora sale como cliente y no se duplica
     html = c.get("/cotizaciones/nueva").get_data(as_text=True)
     assert f'value="a{ag_id}"' not in html and "CARIBBEAN FREIGHT LTD" in html
+
+
+def test_tributos_en_cotizacion_importacion(cliente_http):
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Grupo DLM")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+    base = {"cliente_id": str(cid), "fecha": date.today().isoformat(), "validez_dias": "15", "moneda": "USD",
+            "iva_pct": "0", "item_servicio": [""], "item_descripcion": ["Agenciamiento"], "item_cantidad": ["1"],
+            "item_unidad": ["Servicio"], "item_precio": ["300"], "item_iva": ["0"],
+            "trib_fob": "10.000", "trib_flete": "1.200", "trib_seguro": "100", "trib_trm": "4.000",
+            "trib_arancel_pct": "10", "trib_iva_pct": "19"}
+    post(c, "/cotizaciones/nueva", {**base, "tipo_operacion": "Importación"})
+    post(c, "/cotizaciones/nueva", {**base, "tipo_operacion": "Exportación"})
+    with c.app.app_context():
+        impo, expo = Cotizacion.query.order_by(Cotizacion.id).all()
+        assert impo.trib_cif == 11300 and impo.trib_base == 45_200_000 and impo.trib_arancel == 4_520_000
+        assert impo.trib_iva == round((45_200_000 + 4_520_000) * 0.19) and impo.incluye_tributos
+        assert impo.total == 300  # los tributos van aparte del total
+        assert not expo.incluye_tributos and expo.trib_fob == 0  # en exportación no se guardan
+        impo_id = impo.id
+    html = c.get(f"/cotizaciones/{impo_id}").get_data(as_text=True)
+    assert "Estimado de tributos (DIAN)" in html
+    assert c.get(f"/cotizaciones/{impo_id}/pdf").data[:4] == b"%PDF"
+    # La solicitud de fondos hereda el estimado
+    html = c.get(f"/anticipos/nuevo?cotizacion_id={impo_id}").get_data(as_text=True)
+    assert 'name="fob" class="trib" value="10000"' in html

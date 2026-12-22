@@ -1073,13 +1073,14 @@ def test_tributos_sumados_al_total(cliente_http):
         cid = cli.id
     datos = {"cliente_id": str(cid), "fecha": date.today().isoformat(), "validez_dias": "15", "moneda": "USD",
              "iva_pct": "0", "tipo_operacion": "Importación", "item_servicio": [""], "item_descripcion": ["Agenciamiento"],
-             "item_cantidad": ["1"], "item_unidad": ["Servicio"], "item_precio": ["300"], "item_iva": ["0"],
+             "item_cantidad": ["1"], "item_unidad": ["Servicio"], "item_precio": ["850.000"], "item_iva": ["0"],
              "trib_fob": "1000", "trib_trm": "4000", "trib_arancel_pct": "10", "trib_iva_pct": "19", "trib_en_total": "1"}
     post(c, "/cotizaciones/nueva", datos)
     with c.app.app_context():
         cot = Cotizacion.query.one()
-        # 1.000 USD × 4.000 = 4.000.000; arancel 400.000; IVA 19 % de 4.400.000 = 836.000 → 1.236.000 COP = 309 USD
-        assert cot.trib_total == 1_236_000 and cot.trib_en_moneda == 309 and cot.total == 609
-        assert cot.total_servicios == 300  # informes y rentabilidad solo cuentan lo de AMG
+        assert cot.moneda == "COP"  # en importación siempre en pesos, aunque llegue USD
+        # 1.000 USD × 4.000 = 4.000.000; arancel 400.000; IVA 19 % de 4.400.000 = 836.000 → 1.236.000 COP
+        assert cot.trib_total == 1_236_000 and cot.trib_en_moneda == 1_236_000 and cot.total == 850_000 + 1_236_000
+        assert cot.total_servicios == 850_000  # informes y rentabilidad solo cuentan lo de AMG
         cid_cot = cot.id
     assert "Tributos aduaneros (DIAN) estimados" in c.get(f"/cotizaciones/{cid_cot}").get_data(as_text=True)

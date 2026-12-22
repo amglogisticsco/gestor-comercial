@@ -342,15 +342,19 @@ document.getElementById('trib_partida').addEventListener('input', e => {
   liquidarTributos();
 });
 const mostrarTribCot = () => { document.getElementById('bloque-trib-cot').hidden = document.getElementById('proceso').value !== 'Importación'; recalcular(); };
-// Al elegir Importación, la cotización pasa a pesos (los tributos se pagan en pesos y el cliente ve todo en COP)
-document.getElementById('proceso').addEventListener('change', e => {
-  const moneda = document.getElementById('moneda');
-  if (e.target.value === 'Importación' && moneda.value !== 'COP') {
+// En Importación la cotización va en pesos (los tributos se pagan en pesos y el cliente ve todo en COP),
+// también al abrir una revisión o copia que venía en dólares
+function forzarPesos() {
+  const moneda = document.getElementById('moneda'), impo = document.getElementById('proceso').value === 'Importación';
+  moneda.querySelectorAll('option').forEach(o => { o.disabled = impo && o.value !== 'COP'; });
+  if (impo && moneda.value !== 'COP') {
     moneda.value = 'COP'; moneda.dispatchEvent(new Event('change'));
     const aviso = document.getElementById('aviso-iva');
-    if (aviso) aviso.textContent = 'Importación: cotización en pesos (COP).';
+    if (aviso) aviso.textContent = 'Importación: la cotización va en pesos (COP). Revisa que los valores estén en pesos.';
   }
-});
+}
+document.getElementById('proceso').addEventListener('change', forzarPesos);
+forzarPesos();
 // Al escribir la TRM DIAN, las tarifas en dólares de las líneas se recalculan a pesos
 document.querySelector('[name=trib_trm]').addEventListener('change', () => {
   cuerpo.querySelectorAll('tr').forEach(tr => {

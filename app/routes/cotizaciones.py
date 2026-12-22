@@ -93,6 +93,8 @@ def _guardar(cot):
     for campo in CAMPOS_TEXTO:
         setattr(cot, campo, request.form.get(campo, "").strip())
     impo = cot.tipo_operacion == "Importación"
+    if impo:  # en importación todo se presenta al cliente en pesos (los tributos se pagan en pesos)
+        cot.moneda = "COP"
     for campo in CAMPOS_TRIBUTOS:  # estimado de tributos: solo se guarda en importación
         if campo == "trib_partida":
             from ..models import normalizar_partida

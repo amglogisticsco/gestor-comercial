@@ -52,13 +52,13 @@ def create_app(config_extra=None):
 
     from . import filtros, models  # noqa: F401
     from .routes import (anticipos, auth, clientes, configuracion, correos, cotizaciones, directorio, guias, informes,
-                         operaciones, panel, servicios, tarifas, usuarios)
+                         operaciones, panel, partidas, servicios, tarifas, usuarios)
 
     filtros.registrar(app)
     # Versión de los estilos: cambia con cada actualización y obliga al navegador a cargar los nuevos
     css = Path(app.static_folder) / "css" / "app.css"
     app.jinja_env.globals["version_css"] = int(css.stat().st_mtime) if css.exists() else 1
-    for modulo in (auth, panel, directorio, clientes, servicios, tarifas, cotizaciones, operaciones, guias, anticipos, informes,
+    for modulo in (auth, panel, directorio, clientes, servicios, tarifas, cotizaciones, operaciones, guias, anticipos, informes, partidas,
                    correos, configuracion, usuarios):
         app.register_blueprint(modulo.bp)
 

@@ -80,6 +80,10 @@
     <div class="seccion-form">
       <h3>Estimado de tributos aduaneros (DIAN) <span class="opc" style="text-transform:none;letter-spacing:0;font-weight:400">· opcional, solo importación · valores en USD</span></h3>
       <div class="form-grid">
+        <div class="c-4"><label>Partida arancelaria</label>
+          <input type="text" name="trib_partida" id="trib_partida" value="{{ c.trib_partida or '' }}" list="l-partidas" autocomplete="off" placeholder="Escribe o busca: 6403.99.90.00">
+          <datalist id="l-partidas">{% for p in partidas %}<option value="{{ p.codigo }}">{{ p.descripcion }} · arancel {{ p.arancel_pct|numero }} % · IVA {{ p.iva_pct|numero }} %</option>{% endfor %}</datalist></div>
+        <div class="c-8" style="align-self:end"><div class="ayuda" id="partida-info" style="margin:0 0 10px">{% if partidas %}Al elegir una partida de tu base se llenan el arancel y el IVA. <a href="{{ url_for('partidas.lista') }}" target="_blank">Ver base de partidas</a>{% else %}Las partidas que uses se guardan solas con su arancel e IVA, para la próxima vez. <a href="{{ url_for('partidas.lista') }}" target="_blank">Base de partidas</a>{% endif %}</div></div>
         <div class="c-2"><label>Valor FOB</label><input type="text" name="trib_fob" class="trib-cot" value="{{ c.trib_fob|crudo }}" inputmode="decimal"></div>
         <div class="c-2"><label>Flete</label><input type="text" name="trib_flete" class="trib-cot" value="{{ c.trib_flete|crudo }}" inputmode="decimal"></div>
         <div class="c-2"><label>Seguro</label><input type="text" name="trib_seguro" class="trib-cot" value="{{ c.trib_seguro|crudo }}" inputmode="decimal"></div>
@@ -294,6 +298,19 @@ function liquidarTributos() {
   document.getElementById('lq-total').textContent = base ? cop(arancel + iva) : '—';
 }
 document.querySelectorAll('.trib-cot').forEach(el => el.addEventListener('input', liquidarTributos));
+// Partida arancelaria: con la base propia se llenan arancel e IVA
+const PARTIDAS = { {% for p in partidas %}{{ p.codigo|tojson }}: {{ {"descripcion": p.descripcion, "arancel": p.arancel_pct, "iva": p.iva_pct}|tojson }},{% endfor %} };
+document.getElementById('trib_partida').addEventListener('input', e => {
+  const d = e.target.value.replace(/\D/g, '');
+  const codigo = d.length === 10 ? d.slice(0, 4) + '.' + d.slice(4, 6) + '.' + d.slice(6, 8) + '.' + d.slice(8) : e.target.value.trim();
+  const p = PARTIDAS[codigo], info = document.getElementById('partida-info');
+  if (!p) return;
+  if (codigo !== e.target.value) e.target.value = codigo;
+  document.querySelector('[name=trib_arancel_pct]').value = String(p.arancel).replace('.', ',');
+  document.querySelector('[name=trib_iva_pct]').value = String(p.iva).replace('.', ',');
+  info.innerHTML = '<span class="txt-ok">✓ ' + (p.descripcion || codigo) + ' · arancel ' + p.arancel + ' % · IVA ' + p.iva + ' %</span>';
+  liquidarTributos();
+});
 const mostrarTribCot = () => { document.getElementById('bloque-trib-cot').hidden = document.getElementById('proceso').value !== 'Importación'; };
 document.getElementById('proceso').addEventListener('change', mostrarTribCot);
 mostrarTribCot(); liquidarTributos();

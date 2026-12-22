@@ -477,6 +477,7 @@ class Cotizacion(db.Model):
     trib_trm = db.Column(db.Float, default=0)
     trib_arancel_pct = db.Column(db.Float, default=0)
     trib_iva_pct = db.Column(db.Float, default=19)
+    trib_partida = db.Column(db.String(20), default="")  # partida arancelaria (ej. 6403.99.90.00)
     moneda = db.Column(db.String(3), default="USD")
     iva_pct = db.Column(db.Float, default=19.0)
     notas = db.Column(db.Text, default="")
@@ -877,6 +878,25 @@ def normalizar_awb(texto):
     if digito_awb(serial[:7]) != int(serial[7]):
         return None
     return prefijo, serial
+
+
+class PartidaArancelaria(db.Model):
+    """Base propia de partidas: al escribirla en la cotización se llenan el arancel y el IVA."""
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(20), unique=True, nullable=False)  # 6403.99.90.00
+    descripcion = db.Column(db.String(250), default="")
+    arancel_pct = db.Column(db.Float, default=0)
+    iva_pct = db.Column(db.Float, default=19)
+    notas = db.Column(db.String(250), default="")
+    actualizado = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+def normalizar_partida(texto):
+    """'6403999000' / '6403.99.90.00' / '6403 99 90 00' → '6403.99.90.00' (10 dígitos); otro largo se deja limpio."""
+    digitos = re.sub(r"\D", "", texto or "")
+    if len(digitos) == 10:
+        return f"{digitos[:4]}.{digitos[4:6]}.{digitos[6:8]}.{digitos[8:]}"
+    return (texto or "").strip()
 
 
 class NumeroGuia(db.Model):

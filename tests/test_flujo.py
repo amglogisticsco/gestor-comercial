@@ -1033,3 +1033,30 @@ def test_tributos_en_cotizacion_importacion(cliente_http):
     # La solicitud de fondos hereda el estimado
     html = c.get(f"/anticipos/nuevo?cotizacion_id={impo_id}").get_data(as_text=True)
     assert 'name="fob" class="trib" value="10000"' in html
+
+
+def test_base_de_partidas(cliente_http):
+    from app.models import PartidaArancelaria
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Grupo DLM")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+    datos = {"cliente_id": str(cid), "fecha": date.today().isoformat(), "validez_dias": "15", "moneda": "USD",
+             "iva_pct": "0", "tipo_operacion": "Importación", "mercancia": "Calzado deportivo",
+             "item_servicio": [""], "item_descripcion": ["Agenciamiento"], "item_cantidad": ["1"], "item_unidad": ["Servicio"],
+             "item_precio": ["300"], "item_iva": ["0"], "trib_partida": "6404 11 10 00", "trib_fob": "1000",
+             "trib_trm": "4000", "trib_arancel_pct": "15", "trib_iva_pct": "19"}
+    post(c, "/cotizaciones/nueva", datos)
+    with c.app.app_context():
+        p = PartidaArancelaria.query.one()
+        assert p.codigo == "6404.11.10.00" and p.arancel_pct == 15 and p.descripcion == "Calzado deportivo"
+        assert Cotizacion.query.one().trib_partida == "6404.11.10.00"
+    html = c.get("/cotizaciones/nueva").get_data(as_text=True)
+    assert '<option value="6404.11.10.00">' in html
+    # Base de partidas: agregar, buscar y quitar
+    post(c, "/partidas/", {"codigo": "8471300000", "descripcion": "Computadores portátiles", "arancel_pct": "0", "iva_pct": "0"})
+    assert "8471.30.00.00" in c.get("/partidas/?q=portátil").get_data(as_text=True)

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono, csrf with context %}
+{% block titulo %}Partidas arancelarias{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div>
+  <div class="migas"><a href="{{ url_for('cotizaciones.lista') }}">Cotizaciones</a></div>
+  <h1>Partidas arancelarias</h1><p>Tu base de partidas con su arancel e IVA. Al escribir la partida en una cotización de importación, se llenan solos.</p>
+</div></div>
+<div class="rejilla-3-1">
+  <div class="tarjeta">
+    <div class="tarjeta-cab">
+      <form class="buscador" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Buscar por número o descripción"><button class="btn" type="submit">Buscar</button></form>
+    </div>
+    {% if partidas %}
+    <div class="tabla-envoltura"><table class="tabla">
+      <thead><tr><th>Partida</th><th>Descripción</th><th class="der">Arancel</th><th class="der">IVA</th><th></th></tr></thead>
+      <tbody>{% for p in partidas %}
+        <tr><td class="num"><strong>{{ p.codigo }}</strong></td><td class="small">{{ p.descripcion or '—' }}{% if p.notas %}<div class="muted">{{ p.notas }}</div>{% endif %}</td>
+          <td class="der num">{{ p.arancel_pct|numero }} %</td><td class="der num">{{ p.iva_pct|numero }} %</td>
+          <td class="der" style="white-space:nowrap"><a class="btn btn-sm" href="{{ url_for('partidas.lista', editar=p.id, q=q) }}">Editar</a>
+            <form class="en-linea" method="post" action="{{ url_for('partidas.eliminar', ident=p.id) }}">{{ csrf() }}<button class="btn-link small" type="submit" data-confirmar="¿Quitar la partida {{ p.codigo }} de la base?" style="color:var(--error)">Quitar</button></form></td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}<div class="vacio">{% if q %}Sin partidas para «{{ q }}».{% else %}Aún no hay partidas. Agrégalas aquí o se guardan solas al usarlas en una cotización de importación.{% endif %}</div>{% endif %}
+  </div>
+  <form method="post" class="tarjeta">{{ csrf() }}
+    <div class="tarjeta-cab"><h2>{{ 'Editar ' ~ editar.codigo if editar else 'Agregar partida' }}</h2></div>
+    <div class="tarjeta-cuerpo"><div class="form-grid">
+      <div class="c-12"><label>Partida arancelaria</label><input type="text" name="codigo" value="{{ editar.codigo if editar else '' }}" placeholder="6403.99.90.00" required></div>
+      <div class="c-12"><label>Descripción</label><input type="text" name="descripcion" value="{{ editar.descripcion if editar else '' }}" placeholder="Calzado con suela de caucho…"></div>
+      <div class="c-6"><label>Arancel %</label><input type="text" name="arancel_pct" value="{{ editar.arancel_pct|numero if editar else '' }}" inputmode="decimal"></div>
+      <div class="c-6"><label>IVA %</label><input type="text" name="iva_pct" value="{{ editar.iva_pct|numero if editar else '19' }}" inputmode="decimal"></div>
+      <div class="c-12"><label>Notas <span class="opc">(opcional)</span></label><input type="text" name="notas" value="{{ editar.notas if editar else '' }}" placeholder="Requiere registro INVIMA, vistos buenos…"></div>
+    </div></div>
+    <div class="pie-form">{% if editar %}<a class="btn" href="{{ url_for('partidas.lista') }}">Cancelar</a>{% endif %}<button class="btn btn-primario" type="submit">Guardar</button></div>
+  </form>
+</div>
+{% endblock %}

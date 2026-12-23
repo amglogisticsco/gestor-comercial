@@ -1260,3 +1260,60 @@ def test_documentos_del_cliente(cliente_http):
     post(c, url + f"/documentos/{did}/quitar", {}, desde=url)
     assert not ruta.exists()
     assert c.get("/configuracion/copia.xlsx").status_code == 200
+
+
+def test_google_drive(cliente_http, monkeypatch):
+    import io
+    import json
+    import sqlite3
+    import urllib.parse
+
+    from app.models import DocumentoCliente, Empresa
+    from app.services import drive, respaldo
+
+    subidos = []
+
+    def falso(metodo, url, cuerpo=None, cabeceras=None):
+        if url == drive.TOKEN:
+            return {}, json.dumps({"access_token": "a", "refresh_token": "permiso-secreto"}).encode()
+        if metodo == "GET":
+            return {}, b'{"files": []}'
+        if "uploadType=resumable" in url:
+            return {"Location": "https://subida.test/1"}, b""
+        if metodo == "PUT":
+            subidos.append(cuerpo)
+            return {}, json.dumps({"id": f"f{len(subidos)}", "webViewLink": "https://drive.google.com/x"}).encode()
+        return {}, b'{"id": "carpeta"}'
+
+    monkeypatch.setattr(drive, "_pedir", falso)
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    assert "Faltan las claves de Google" in c.get("/configuracion/").get_data(as_text=True)
+    c.app.config.update(GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secreto")
+    r = c.post("/drive/conectar", data={"_csrf": csrf(c, "/configuracion/")})
+    estado = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers["Location"]).query)["state"][0]
+    assert "no corresponde" in c.get("/drive/respuesta?code=x&state=otro", follow_redirects=True).get_data(as_text=True)
+    r = c.post("/drive/conectar", data={"_csrf": csrf(c, "/configuracion/")})
+    estado = urllib.parse.parse_qs(urllib.parse.urlparse(r.headers["Location"]).query)["state"][0]
+    assert "Google Drive conectado" in c.get(f"/drive/respuesta?code=x&state={estado}", follow_redirects=True).get_data(as_text=True)
+
+    with c.app.app_context():
+        cli = Cliente(razon_social="Tutto Mare")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+    url = f"/clientes/{cid}"
+    datos = {"categoria": "RUT", "documentos": (io.BytesIO(b"%PDF-1"), "rut.pdf"), "_csrf": csrf(c, url)}
+    c.post(url + "/documentos", data=datos, content_type="multipart/form-data")
+    with c.app.app_context():
+        ruta = DocumentoCliente.query.one().ruta
+        did = DocumentoCliente.query.one().id
+    r = post(c, f"/drive/clientes/{cid}", {"liberar": "1"}, desde=url)
+    assert "1 documento(s) subido(s)" in r.get_data(as_text=True) and subidos == [b"%PDF-1"] and not ruta.exists()
+    assert c.get(url + f"/documentos/{did}").headers["Location"] == "https://drive.google.com/x"
+    assert c.get(url + "/documentos.zip").status_code == 200
+    # El permiso no sale en la copia de la base de datos
+    with c.app.app_context():
+        assert Empresa.actual().drive_token == "permiso-secreto"
+        _, contenido = respaldo.base_de_datos()
+    assert b"permiso-secreto" not in contenido

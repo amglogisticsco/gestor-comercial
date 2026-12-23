@@ -62,7 +62,9 @@ def empresa():
 
     from ..services.respaldo import DIAS, FRECUENCIAS
 
-    return render_template("configuracion.html", e=emp, monedas=MONEDAS, smtp=smtp,
+    from ..services import drive
+
+    return render_template("configuracion.html", drive_listo=drive.configurado(), drive_activo=drive.conectado(), e=emp, monedas=MONEDAS, smtp=smtp,
                            hora=cfg["CUMPLE_HORA"], zona=cfg["ZONA_HORARIA"], frecuencias=FRECUENCIAS,
                            dias_copia=timedelta(days=DIAS.get(emp.copia_frecuencia or "quincenal", 14)))
 

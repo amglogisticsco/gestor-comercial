@@ -130,6 +130,7 @@ class Empresa(db.Model):
     do_siguiente = db.Column(db.Integer, default=1)  # para continuar el consecutivo de DO…
     do_anio = db.Column(db.Integer, nullable=True)  # …solo en el año en que se configuró
     hija_numero = db.Column(db.String(12), default="do")
+    drive_token = db.Column(db.String(400), default="")  # permiso de Google Drive (solo archivos de la app)
     copia_correo = db.Column(db.String(300), default="")  # a dónde llega la copia de seguridad automática
     copia_frecuencia = db.Column(db.String(12), default="")  # "" desactivada | semanal | quincenal | mensual
     copia_ultima = db.Column(db.DateTime, nullable=True)  # guías hijas/BL hijos: "do" = N.º del DO, "consecutivo" = AMGA-0001  # para continuar la numeración del Excel
@@ -791,6 +792,7 @@ class Operacion(db.Model):
     estado = db.Column(db.String(20), default="abierto")
     fecha_cierre = db.Column(db.Date, nullable=True)
     notas = db.Column(db.Text, default="")
+    drive_url = db.Column(db.String(300), default="")  # ZIP de la carpeta en Google Drive
     archivado_en = db.Column(db.DateTime, nullable=True)  # documentos descargados al PC y borrados del servidor
     trm_utilidad = db.Column(db.Float, default=0)  # para sumar USD y COP en la rentabilidad
     creado = db.Column(db.DateTime, default=datetime.now)
@@ -1356,6 +1358,8 @@ class DocumentoCliente(db.Model):
     tamano = db.Column(db.Integer, default=0)
     aprobado = db.Column(db.Date, default=date.today)
     vence = db.Column(db.Date, nullable=True)
+    drive_id = db.Column(db.String(120), default="")
+    drive_url = db.Column(db.String(300), default="")
     creado = db.Column(db.DateTime, default=datetime.now)
 
     cliente = db.relationship("Cliente", backref=db.backref(
@@ -1364,6 +1368,10 @@ class DocumentoCliente(db.Model):
     @property
     def ruta(self):
         return Path(current_app.config["UPLOAD_DIR"]) / self.archivo
+
+    @property
+    def en_servidor(self):
+        return bool(self.archivo) and self.ruta.is_file()
 
     @property
     def dias(self):

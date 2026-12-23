@@ -187,7 +187,9 @@ def _documento(ident, doc_id):
 @bp.route("/<int:ident>/documentos/<int:doc_id>")
 def ver_documento(ident, doc_id):
     doc = _documento(ident, doc_id)
-    if not doc.ruta.exists():
+    if not doc.en_servidor:
+        if doc.drive_url.startswith("https://"):
+            return redirect(doc.drive_url)
         abort(404)
     en_linea = doc.ruta.suffix.lower() in {".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp"}
     return send_file(doc.ruta, as_attachment=not en_linea, download_name=doc.nombre)
@@ -223,7 +225,7 @@ def documentos_zip(ident):
     memoria, usados = io.BytesIO(), set()
     with zipfile.ZipFile(memoria, "w", zipfile.ZIP_DEFLATED) as z:
         for doc in cliente.documentos:
-            if not doc.ruta.exists():
+            if not doc.en_servidor:
                 continue
             nombre = f"{limpio(doc.categoria)}/{limpio(doc.nombre)}"
             if nombre in usados:

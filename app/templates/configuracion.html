@@ -71,6 +71,19 @@
   </div>
 </form>
 
+<div class="tarjeta" id="drive">
+  <div class="tarjeta-cab"><h2>Google Drive</h2>
+    <span class="badge {{ 'b-aprobada' if drive_activo else 'b-borrador' }}">{{ 'Conectado' if drive_activo else 'Sin conectar' }}</span></div>
+  <div class="tarjeta-cuerpo">
+    {% if not drive_listo %}<p class="small muted" style="margin:0">Faltan las claves de Google en el servidor (GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Render).</p>
+    {% else %}
+    <p class="small muted" style="margin-top:0">La app guarda los documentos en la carpeta «AMG Gestor» de tu Drive. Solo puede ver los archivos que ella misma sube.</p>
+    <form method="post" action="{{ url_for('drive.desconectar' if drive_activo else 'drive.conectar') }}">{{ csrf() }}
+      <button class="btn {{ '' if drive_activo else 'btn-primario' }}" type="submit" {% if drive_activo %}data-confirmar="¿Desconectar Google Drive?"{% endif %}>{{ 'Desconectar' if drive_activo else 'Conectar Google Drive' }}</button></form>
+    {% endif %}
+  </div>
+</div>
+
 <div class="tarjeta" id="copia">
   <div class="tarjeta-cab"><h2>Copia de seguridad</h2><span class="small muted">Descárgala cada mes y guárdala en tu PC, disco o Drive</span></div>
   <div class="tarjeta-cuerpo" style="display:flex;gap:16px;flex-wrap:wrap">

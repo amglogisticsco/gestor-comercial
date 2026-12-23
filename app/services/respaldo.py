@@ -118,6 +118,9 @@ def base_de_datos():
         destino_ruta = Path(carpeta) / "copia.db"
         with sqlite3.connect(db.engine.url.database) as fuente, sqlite3.connect(destino_ruta) as destino:
             fuente.backup(destino)  # copia consistente aunque la app esté en uso
+            destino.execute("UPDATE empresa SET drive_token = ''")  # el permiso de Drive no viaja en la copia
+            destino.commit()
+            destino.execute("VACUUM")
         contenido = destino_ruta.read_bytes()
     return f"gestor-comercial {datetime.now():%Y-%m-%d}.db", contenido
 

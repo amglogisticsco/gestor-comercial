@@ -27,7 +27,7 @@
         <li style="display:block">
           <div style="display:flex;gap:10px;align-items:flex-start">
             <div style="min-width:0;flex:1"><a class="principal-celda" href="{{ url_for('clientes.ver_documento', ident=cliente.id, doc_id=d.id) }}" target="_blank">{{ d.categoria }}</a>
-              <div class="small muted" style="word-break:break-word">{{ d.nombre }} · {{ d.tamano|tamano }}</div></div>
+              <div class="small muted" style="word-break:break-word">{{ d.nombre }} · {{ d.tamano|tamano }}{% if d.drive_url %} · <a href="{{ d.drive_url }}" target="_blank" rel="noopener">en Drive</a>{% endif %}{% if not d.en_servidor %} (ya no está en el servidor){% endif %}</div></div>
             <span class="badge {{ {'vigente': 'b-aprobada', 'por_vencer': 'b-pendiente', 'vencido': 'b-error'}[d.estado] }}">{{ {'vigente': 'Vigente', 'por_vencer': 'Por vencer', 'vencido': 'Vencido'}[d.estado] }}</span>
             <form class="en-linea" method="post" action="{{ url_for('clientes.quitar_documento', ident=cliente.id, doc_id=d.id) }}">{{ csrf() }}<button class="btn-link small" type="submit" data-confirmar="¿Eliminar «{{ d.nombre }}»?" style="color:var(--error)">Quitar</button></form>
           </div>
@@ -38,6 +38,12 @@
         </li>
       {% endfor %}</ul>
       {% else %}<div class="vacio">Sin documentos. Sube el RUT, la Cámara de Comercio, el mandato…</div>{% endif %}
+      {% if current_user.es_admin and cliente.documentos|selectattr('en_servidor')|list and drive_conectado() %}
+      <form method="post" action="{{ url_for('drive.cliente', ident=cliente.id) }}" class="form-mov">{{ csrf() }}
+        <button class="btn" type="submit">Archivar en Drive</button>
+        <label class="check small" style="margin:0;align-self:center"><input type="checkbox" name="liberar" value="1"> Quitar del servidor para liberar espacio</label>
+      </form>
+      {% endif %}
       <form method="post" action="{{ url_for('clientes.subir_documentos', ident=cliente.id) }}" enctype="multipart/form-data" class="form-mov">{{ csrf() }}
         <select name="categoria">{% for x in categorias_cliente %}<option>{{ x }}</option>{% endfor %}</select>
         <label class="small" style="margin:0;display:flex;gap:6px;align-items:center">Aprobado <input type="date" name="aprobado" value="{{ hoy().isoformat() }}"></label>

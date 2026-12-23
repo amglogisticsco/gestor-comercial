@@ -28,6 +28,8 @@ def create_app(config_extra=None):
         UPLOAD_DIR=str(instancia / "uploads"),
         BANDEJA_PRUEBA=str(instancia / "correos_prueba"),
         MAX_CONTENT_LENGTH=40 * 1024 * 1024,  # varios documentos a la vez en la carpeta del DO
+        GOOGLE_CLIENT_ID=os.getenv("GOOGLE_CLIENT_ID", ""),
+        GOOGLE_CLIENT_SECRET=os.getenv("GOOGLE_CLIENT_SECRET", ""),
         DISCO_GB=float(os.getenv("DISCO_GB", "1")),  # tamaño del disco del servidor (aviso de espacio)
         ZONA_HORARIA=os.getenv("ZONA_HORARIA", "America/Bogota"),
         CUMPLE_HORA=int(os.getenv("CUMPLE_HORA", "8")),
@@ -51,14 +53,17 @@ def create_app(config_extra=None):
     login_manager.init_app(app)
 
     from . import filtros, models  # noqa: F401
-    from .routes import (anticipos, auth, cartera, clientes, configuracion, correos, cotizaciones, directorio, guias, informes,
+    from .routes import (anticipos, auth, cartera, clientes, configuracion, correos, cotizaciones, directorio, drive, guias, informes,
                          operaciones, panel, partidas, servicios, tarifas, usuarios)
 
     filtros.registrar(app)
+    from .services import drive as servicio_drive
+
+    app.jinja_env.globals["drive_conectado"] = servicio_drive.conectado
     # Versión de los estilos: cambia con cada actualización y obliga al navegador a cargar los nuevos
     css = Path(app.static_folder) / "css" / "app.css"
     app.jinja_env.globals["version_css"] = int(css.stat().st_mtime) if css.exists() else 1
-    for modulo in (auth, panel, directorio, clientes, servicios, tarifas, cotizaciones, operaciones, guias, anticipos, informes, partidas, cartera,
+    for modulo in (auth, panel, directorio, clientes, servicios, tarifas, cotizaciones, operaciones, guias, anticipos, informes, partidas, cartera, drive,
                    correos, configuracion, usuarios):
         app.register_blueprint(modulo.bp)
 

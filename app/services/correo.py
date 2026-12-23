@@ -295,6 +295,31 @@ def borrador_guia(doc, cliente=None, proveedor=None):
     return correo
 
 
+def _textos_estado(estado, idioma):
+    empresa = Empresa.actual()
+    en = idioma == "en"
+    escribir = _moneda_en if en else moneda
+    saldo = ", ".join(escribir(v, m) for m, v in estado.saldos.items())
+    vencido = ", ".join(escribir(v, m) for m, v in estado.vencidos.items())
+    if en:
+        detalle = f"The outstanding balance is {saldo}." if saldo else "There are no outstanding invoices."
+        detalle += f" Of this amount, {vencido} is overdue." if vencido else ""
+        return (f"Statement of account – {empresa.nombre}",
+                f"{_saludo(estado.cliente, 'en')}\n\nPlease find attached your statement of account. {detalle}\n\n"
+                "If you have already made a payment that is not reflected, kindly send us the proof.\n\nBest regards,")
+    detalle = f"El saldo pendiente es de {saldo}." if saldo else "A la fecha no hay facturas pendientes."
+    detalle += f" De ese valor, {vencido} está vencido." if vencido else ""
+    return (f"Estado de cuenta – {empresa.nombre}",
+            f"{_saludo(estado.cliente, 'es')}\n\nReciba un cordial saludo. Adjuntamos su estado de cuenta. {detalle}\n\n"
+            "Si ya realizó algún pago que no aparece reflejado, le agradecemos enviarnos el soporte.\n\nCordial saludo,")
+
+
+def borrador_estado_cuenta(estado):
+    idioma = idioma_preferido(estado.cliente)
+    asunto, cuerpo = _textos_estado(estado, idioma)
+    return _crear(estado.cliente, "estado", asunto, cuerpo, "estado", estado.cliente.id, idioma)
+
+
 def textos(correo, idioma):
     """Asunto y mensaje del borrador en el idioma pedido (para cambiar de idioma sin rehacerlo)."""
     from ..models import Cotizacion
@@ -309,6 +334,8 @@ def textos(correo, idioma):
         do = db.session.get(Operacion, correo.ref_id)
         if do:
             return _textos_seguimiento(do, idioma)
+    if correo.tipo == "estado" and correo.adjunto:
+        return _textos_estado(correo.adjunto, idioma)
     if correo.tipo == "guia" and correo.adjunto:
         return _textos_guia(correo.adjunto, correo.cliente or correo.proveedor, idioma)
     if correo.tipo == "cumpleanos" and correo.cliente:
@@ -411,6 +438,8 @@ def adjunto_pdf(correo):
         return None
     if correo.adjunto_tipo == "guia":
         contenido = pdf.pdf_guia(doc)
+    elif correo.adjunto_tipo == "estado":
+        contenido = pdf.pdf_estado_cuenta(doc)
     else:
         contenido = pdf.pdf_cotizacion(doc) if correo.adjunto_tipo == "cotizacion" else pdf.pdf_anticipo(doc)
     return correo.adjunto_nombre, contenido

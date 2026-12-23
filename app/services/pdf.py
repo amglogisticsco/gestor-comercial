@@ -23,6 +23,10 @@ def pdf_cotizacion(cotizacion):
     return generar("pdf/cotizacion.html", c=cotizacion)
 
 
+def pdf_estado_cuenta(estado):
+    return generar("pdf/estado_cuenta.html", e=estado)
+
+
 def pdf_guia(doc):
     """Para enviar por correo: guía aérea en una copia (Original 3) sin reverso; BL completo."""
     if doc.es_aereo:

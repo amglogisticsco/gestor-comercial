@@ -3,6 +3,7 @@ import uuid
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from flask_login import current_user
 from werkzeug.utils import secure_filename
 
 from .. import db
@@ -16,7 +17,7 @@ EXTENSIONES = {".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".xlsx", ".xls"
                ".pptx", ".txt", ".zip", ".rar", ".7z", ".xml", ".eml", ".msg"}
 LIMITE_TOTAL = 15 * 1024 * 1024  # lo que aceptan la mayoría de servidores de correo
 
-TIPOS = {"cotizacion": "Cotización", "anticipo": "Solicitud de fondos", "cumpleanos": "Cumpleaños", "libre": "Mensaje", "proveedor": "Solicitud a proveedor", "guia": "Guía / BL", "seguimiento": "Estado de la carga"}
+TIPOS = {"cotizacion": "Cotización", "anticipo": "Solicitud de fondos", "cumpleanos": "Cumpleaños", "libre": "Mensaje", "proveedor": "Solicitud a proveedor", "guia": "Guía / BL", "seguimiento": "Estado de la carga", "estado": "Estado de cuenta"}
 
 
 @bp.route("/")
@@ -144,6 +145,8 @@ def _guardar_archivos(correo):
 @bp.route("/<int:ident>", methods=["GET", "POST"])
 def editar(ident):
     correo = obtener(Correo, ident)
+    if correo.tipo == "estado" and not current_user.ve_finanzas:
+        abort(403)
     if correo.estado == "enviado":
         return render_template("correos/ver.html", correo=correo, tipos=TIPOS,
                                firma=servicio_correo.firma(Empresa.actual()))

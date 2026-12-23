@@ -1177,3 +1177,36 @@ def test_anticipos_de_clientes(cliente_http):
         assert db.session.get(AnticipoRecibido, aid).disponible == 900_000
     for ruta in ["/cartera/", "/cartera/anticipos", url, f"/anticipos/{sid}", "/configuracion/copia.xlsx"]:
         assert c.get(ruta).status_code == 200, ruta
+
+
+def test_estado_de_cuenta(cliente_http):
+    from app.models import Correo, EstadoCuenta
+    from app.services import correo as servicio_correo
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Tutto Mare", email="pagos@tutto.test")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+    post(c, "/cartera/nueva", {"tipo": "cobrar", "tercero_id": f"c{cid}", "numero": "FV-1", "valor": "600.000"})
+    pdf = c.get(f"/cartera/estado/{cid}.pdf")
+    assert pdf.data[:4] == b"%PDF"
+    assert "Estado de cuenta" in c.get("/cartera/").get_data(as_text=True)
+    r = post(c, f"/cartera/estado/{cid}/correo", {}, desde="/cartera/")
+    html = r.get_data(as_text=True)
+    assert "Revisar y enviar" in html and "600.000" in html and "Estado de cuenta Tutto Mare.pdf" in html
+    with c.app.test_request_context():
+        borrador = Correo.query.filter_by(tipo="estado").one()
+        assert borrador.estado == "borrador"  # no se envía solo
+        nombre, contenido = servicio_correo.adjunto_pdf(borrador)
+        assert nombre.endswith(".pdf") and contenido[:4] == b"%PDF"
+        bid = borrador.id
+    assert c.get(f"/clientes/{cid}").status_code == 200
+    post(c, "/usuarios/nuevo", {"nombre": "Laura", "email": "l@amg.test", "rol": "usuario", "activo": "1",
+                                "clave": "clave-laura"})
+    post(c, "/logout", {}, desde="/")
+    post(c, "/login", {"email": "l@amg.test", "clave": "clave-laura"})
+    assert c.get(f"/correos/{bid}").status_code == 403
+    assert c.get(f"/cartera/estado/{cid}.pdf").status_code == 403

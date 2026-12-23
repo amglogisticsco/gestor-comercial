@@ -1134,6 +1134,9 @@ class Correo(db.Model):
             return db.session.get(Anticipo, self.adjunto_id)
         if self.adjunto_tipo == "guia":
             return db.session.get(DocumentoTransporte, self.adjunto_id)
+        if self.adjunto_tipo == "estado":
+            cliente = db.session.get(Cliente, self.adjunto_id)
+            return EstadoCuenta(cliente) if cliente else None
         return None
 
     @property
@@ -1328,6 +1331,40 @@ db.event.listen(Operacion, "after_delete", _soltar_de_cartera("do_id"))
 db.event.listen(Cliente, "after_delete", _soltar_de_cartera("cliente_id", AnticipoRecibido))
 db.event.listen(Operacion, "after_delete", _soltar_de_cartera("do_id", AnticipoRecibido))
 db.event.listen(Anticipo, "after_delete", _soltar_de_cartera("solicitud_id", AnticipoRecibido))
+
+
+class EstadoCuenta:
+    """Foto al día de lo que un cliente debe y de sus anticipos sin aplicar."""
+
+    def __init__(self, cliente):
+        self.cliente = cliente
+        self.facturas = sorted((c for c in CuentaCartera.query.filter_by(tipo="cobrar", cliente_id=cliente.id)
+                                if c.saldo > 0), key=lambda c: (c.vence or date.max, c.id))
+        self.anticipos = [a for a in AnticipoRecibido.query.filter_by(cliente_id=cliente.id)
+                          .order_by(AnticipoRecibido.fecha) if a.disponible > 0]
+
+    @property
+    def numero(self):
+        nombre = re.sub(r'[\\/:*?"<>|]+', " ", self.cliente.razon_social).strip()
+        return f"Estado de cuenta {nombre}"
+
+    def _sumar(self, pares):
+        total = {}
+        for moneda, valor in pares:
+            total[moneda] = round(total.get(moneda, 0) + valor, 2)
+        return total
+
+    @property
+    def saldos(self):
+        return self._sumar((c.moneda, c.saldo) for c in self.facturas)
+
+    @property
+    def vencidos(self):
+        return self._sumar((c.moneda, c.saldo) for c in self.facturas if c.dias_mora)
+
+    @property
+    def por_aplicar(self):
+        return self._sumar((a.moneda, a.disponible) for a in self.anticipos)
 
 
 class HitoDO(db.Model):

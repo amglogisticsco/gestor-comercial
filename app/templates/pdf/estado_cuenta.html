@@ -1,0 +1,42 @@
+{% extends "pdf/_base.html" %}
+{% block documento %}
+  <div class="tipo">Estado de cuenta</div>
+  <div class="sub">Corte al {{ hoy()|fecha_larga }}</div>
+{% endblock %}
+{% block cuerpo %}
+<table class="ficha">
+  <tr><td class="k">Cliente</td><td class="v">{{ e.cliente.razon_social }}</td><td class="k">NIT</td><td class="v">{{ e.cliente.nit or '—' }}</td></tr>
+  <tr><td class="k">Contacto</td><td class="v">{{ e.cliente.contacto_nombre or '—' }}</td><td class="k">Correo</td><td class="v">{{ e.cliente.email or '—' }}</td></tr>
+</table>
+<div class="barra">Facturas pendientes</div>
+{% if e.facturas %}
+<table class="items" style="margin-top:0">
+  <thead><tr><th>Factura</th><th>Concepto</th><th>Fecha</th><th>Vence</th><th class="der">Mora (días)</th><th class="der">Valor</th><th class="der">Abonado</th><th class="der">Saldo</th></tr></thead>
+  <tbody>{% for c in e.facturas %}
+    <tr><td>{{ c.numero or '—' }}</td><td>{{ c.concepto }}{% if c.do %}<div class="obs">{{ c.do.numero }}</div>{% endif %}</td>
+      <td class="num">{{ c.fecha|fecha }}</td><td class="num">{{ c.vence|fecha }}</td><td class="der num">{{ c.dias_mora or '—' }}</td>
+      <td class="der num">{{ c.valor|moneda(c.moneda) }}</td><td class="der num">{{ c.abonado|moneda(c.moneda) }}</td><td class="der num"><strong>{{ c.saldo|moneda(c.moneda) }}</strong></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p>A la fecha no hay facturas pendientes de pago.</p>{% endif %}
+<div class="resumen">
+  <div class="izq"></div>
+  <table class="totales num">
+    {% for m, v in e.vencidos.items() %}<tr><td>Vencido {{ m }}</td><td class="der">{{ v|moneda(m) }}</td></tr>{% endfor %}
+    {% for m, v in e.saldos.items() %}<tr class="total"><td>SALDO PENDIENTE {{ m }}</td><td class="der">{{ v|moneda(m) }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% if e.anticipos %}
+<div class="bloque">
+  <div class="barra">Anticipos recibidos por aplicar</div>
+  <table class="items" style="margin-top:0">
+    <thead><tr><th>Fecha</th><th>Detalle</th><th class="der">Recibido</th><th class="der">Disponible</th></tr></thead>
+    <tbody>{% for a in e.anticipos %}
+      <tr><td class="num">{{ a.fecha|fecha }}</td><td>{{ a.nota or '—' }}</td><td class="der num">{{ a.valor|moneda(a.moneda) }}</td><td class="der num">{{ a.disponible|moneda(a.moneda) }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+{% if empresa.datos_bancarios and e.facturas %}<div class="nota"><strong>Datos para el pago:</strong><br>{{ empresa.datos_bancarios|parrafos }}</div>{% endif %}
+<p class="obs" style="margin-top:8px">Si ya realizó algún pago que no aparece aquí, por favor envíenos el soporte.</p>
+{% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icono with context %}
+{% from "_macros.html" import icono, csrf with context %}
 {% block titulo %}Cartera y gastos{% endblock %}
 {% set colores = {'pendiente': 'b-pendiente', 'parcial': 'b-enviada', 'vencida': 'b-error', 'pagada': 'b-pagada'} %}
 {% set nombres = {'pendiente': 'Pendiente', 'parcial': 'Con abono', 'vencida': 'Vencida', 'pagada': 'Pagada'} %}
@@ -48,10 +48,13 @@
     {% endfor %}</tbody></table></div>
   {% else %}<div class="vacio">No hay registros{% if q %} para «{{ q }}»{% endif %}.</div>{% endif %}
 </div>
-{% if terceros|length > 1 %}
+{% if terceros %}
 <div class="tarjeta"><div class="tarjeta-cab"><h2>Saldo por {{ 'cliente' if tipo == 'cobrar' else 'proveedor o gasto' }}</h2></div>
-  <ul class="lista-simple">{% for nombre, saldos in terceros %}
-    <li><span>{{ nombre }}</span><strong class="num">{% for m, v in saldos.items() %}{{ v|moneda(m) }}{{ ' · ' if not loop.last }}{% endfor %}</strong></li>
+  <ul class="lista-simple">{% for clave, saldos in terceros %}
+    <li><span style="flex:1">{{ clave[0] }}</span><strong class="num">{% for m, v in saldos.items() %}{{ v|moneda(m) }}{{ ' · ' if not loop.last }}{% endfor %}</strong>
+      {% if tipo == 'cobrar' and clave[1] %}<span style="display:flex;gap:8px">
+        <a class="btn btn-sm" href="{{ url_for('cartera.estado_pdf', cliente_id=clave[1]) }}" target="_blank">Estado de cuenta</a>
+        <form class="en-linea" method="post" action="{{ url_for('cartera.estado_correo', cliente_id=clave[1]) }}">{{ csrf() }}<button class="btn btn-sm" type="submit">Preparar correo</button></form></span>{% endif %}</li>
   {% endfor %}</ul></div>
 {% endif %}
 {% endblock %}

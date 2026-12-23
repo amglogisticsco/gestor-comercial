@@ -10,6 +10,7 @@
       <p style="margin:0">{{ cliente.codigo }} · {% if cliente.nit %}NIT {{ cliente.nit }} · {% endif %}{{ cliente.ciudad or '' }}{% if not cliente.activo %} · <span class="badge b-borrador">Inactivo</span>{% endif %}</p></div></div>
   </div>
   <div class="acciones">
+    {% if current_user.ve_finanzas %}<a class="btn" href="{{ url_for('cartera.estado_pdf', cliente_id=cliente.id) }}" target="_blank">{{ icono('pdf') }} Estado de cuenta</a>{% endif %}
     <a class="btn" href="{{ url_for('clientes.editar', ident=cliente.id) }}">{{ icono('editar') }} Editar</a>
     <form class="en-linea" method="post" action="{{ url_for('correos.nuevo', cliente_id=cliente.id) }}">{{ csrf() }}<button class="btn" type="submit">{{ icono('correo') }} Escribir correo</button></form>
     <a class="btn btn-primario" href="{{ url_for('cotizaciones.nueva', cliente_id=cliente.id) }}">{{ icono('mas') }} Cotización</a>

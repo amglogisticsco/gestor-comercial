@@ -1,11 +1,11 @@
 """Cartera y gastos: lo que deben los clientes, lo que se debe y los gastos de la empresa."""
 from datetime import date, timedelta
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 
 from .. import db
 from ..models import (CATEGORIAS_PAGO, AbonoCartera, Anticipo, AnticipoRecibido, Cliente, CuentaCartera, Operacion,
-                      Proveedor)
+                      EstadoCuenta, Proveedor)
 from . import a_fecha, a_numero, obtener
 from .usuarios import con_finanzas
 
@@ -57,7 +57,7 @@ def lista():
     terceros = {}
     for c in cuentas:
         if c.saldo > 0:
-            fila = terceros.setdefault(c.tercero or "Sin nombre", {})
+            fila = terceros.setdefault((c.tercero or "Sin nombre", c.cliente_id), {})
             fila[c.moneda] = fila.get(c.moneda, 0) + c.saldo
     return render_template("cartera/lista.html", cuentas=cuentas, tipo=tipo, ver=ver, q=q, totales=resumen(),
                            terceros=sorted(terceros.items(), key=lambda x: -sum(x[1].values())))
@@ -313,3 +313,25 @@ def eliminar_anticipo(ident):
     db.session.commit()
     flash("Anticipo eliminado.", "ok")
     return redirect(url_for("cartera.anticipos"))
+
+
+# ---------------------------------------------------------------- Estado de cuenta
+
+@bp.route("/estado/<int:cliente_id>.pdf")
+@con_finanzas
+def estado_pdf(cliente_id):
+    from ..services import pdf
+
+    estado = EstadoCuenta(obtener(Cliente, cliente_id))
+    return Response(pdf.pdf_estado_cuenta(estado), mimetype="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="estado-de-cuenta-{cliente_id}.pdf"'})
+
+
+@bp.route("/estado/<int:cliente_id>/correo", methods=["POST"])
+@con_finanzas
+def estado_correo(cliente_id):
+    """Deja un borrador con el PDF adjunto; se envía solo cuando el usuario lo revisa."""
+    from ..services import correo as servicio_correo
+
+    borrador = servicio_correo.borrador_estado_cuenta(EstadoCuenta(obtener(Cliente, cliente_id)))
+    return redirect(url_for("correos.editar", ident=borrador.id))

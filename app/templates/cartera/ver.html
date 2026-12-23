@@ -15,6 +15,16 @@
     <div class="detalle {{ 'txt-error' if c.dias_mora }}">{% if c.saldo <= 0 %}Pagada{% elif c.dias_mora %}Vencida hace {{ c.dias_mora }} día{{ 's' if c.dias_mora != 1 }}{% else %}Vence el {{ c.vence|fecha }}{% endif %}</div></div>
 </div>
 {% if c.concepto %}<div class="tarjeta"><div class="tarjeta-cuerpo">{{ c.concepto }}</div></div>{% endif %}
+{% if anticipos %}
+<div class="tarjeta" style="max-width:920px;border-left:4px solid var(--alerta)">
+  <div class="tarjeta-cab"><h2>Este cliente tiene anticipos disponibles</h2></div>
+  <ul class="lista-simple">{% for x in anticipos %}
+    <li><div>Anticipo del {{ x.fecha|fecha }}<div class="small muted">Disponible {{ x.disponible|moneda(x.moneda) }}{% if x.nota %} · {{ x.nota }}{% endif %}</div></div>
+      <form class="en-linea" method="post" action="{{ url_for('cartera.aplicar_anticipo', ident=x.id) }}">{{ csrf() }}<input type="hidden" name="cuenta_id" value="{{ c.id }}">
+        <button class="btn btn-sm btn-primario" type="submit">Aplicar {{ [x.disponible, c.saldo]|min|moneda(c.moneda) }}</button></form></li>
+  {% endfor %}</ul>
+</div>
+{% endif %}
 <div class="tarjeta" style="max-width:920px">
   <div class="tarjeta-cab"><h2>Abonos</h2></div>
   {% if c.abonos %}

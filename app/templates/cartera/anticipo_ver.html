@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block titulo %}Anticipo de {{ a.tercero }}{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div>
+  <div class="migas"><a href="{{ url_for('cartera.anticipos') }}">Anticipos de clientes</a></div>
+  <h1>{{ a.tercero }}</h1>
+  <p>Anticipo del {{ a.fecha|fecha }}{% if a.do %} · <a href="{{ url_for('operaciones.ver', ident=a.do.id) }}">{{ a.do.numero }}</a>{% endif %}{% if a.nota %} · {{ a.nota }}{% endif %}</p>
+</div></div>
+<div class="kpis">
+  <div class="tarjeta kpi"><div class="etiqueta">Recibido</div><div class="valor">{{ a.valor|moneda(a.moneda) }}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Aplicado a facturas</div><div class="valor">{{ a.aplicado|moneda(a.moneda) }}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Devuelto</div><div class="valor">{{ a.devuelto|moneda(a.moneda) }}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Disponible</div><div class="valor">{{ a.disponible|moneda(a.moneda) }}</div></div>
+</div>
+{% if a.disponible > 0 %}
+<div class="tarjeta" style="max-width:920px"><div class="tarjeta-cab"><h2>Aplicar a una factura</h2></div>
+  {% if facturas %}<ul class="lista-simple">{% for f in facturas %}
+    <li><div>{{ f.numero or f.concepto or 'Factura' }}<div class="small muted">Saldo {{ f.saldo|moneda(f.moneda) }} · vence {{ f.vence|fecha }}</div></div>
+      <form class="en-linea" method="post" action="{{ url_for('cartera.aplicar_anticipo', ident=a.id) }}">{{ csrf() }}<input type="hidden" name="cuenta_id" value="{{ f.id }}">
+        <button class="btn btn-sm btn-primario" type="submit" data-confirmar="¿Aplicar {{ [a.disponible, f.saldo]|min|moneda(a.moneda) }} a esta factura?">Aplicar {{ [a.disponible, f.saldo]|min|moneda(a.moneda) }}</button></form></li>
+  {% endfor %}</ul>
+  {% else %}<div class="vacio">No hay facturas de este cliente con saldo en {{ a.moneda }}. Cuando registres la factura, podrás aplicarlo.</div>{% endif %}
+  <form method="post" action="{{ url_for('cartera.devolver_anticipo', ident=a.id) }}" class="form-mov">{{ csrf() }}
+    <span class="small muted" style="align-self:center">¿Le devolviste dinero al cliente?</span>
+    <input type="text" name="valor" value="{{ a.disponible|crudo }}" inputmode="decimal" style="width:160px">
+    <button class="btn" type="submit" data-confirmar="¿Registrar la devolución al cliente?">Registrar devolución</button>
+  </form>
+</div>
+{% endif %}
+{% if a.aplicaciones %}
+<div class="tarjeta" style="max-width:920px"><div class="tarjeta-cab"><h2>Aplicado en</h2></div><ul class="lista-simple">{% for x in a.aplicaciones %}
+  <li><a href="{{ url_for('cartera.ver_cuenta', ident=x.cuenta.id) }}">{{ x.cuenta.numero or x.cuenta.concepto or 'Factura' }}</a><strong class="num">{{ x.valor|moneda(a.moneda) }}</strong></li>
+{% endfor %}</ul></div>
+{% endif %}
+<form method="post" action="{{ url_for('cartera.eliminar_anticipo', ident=a.id) }}" style="margin-top:14px">{{ csrf() }}
+  <button class="btn btn-sm btn-peligro" type="submit" data-confirmar="¿Eliminar este anticipo?">Eliminar</button></form>
+{% endblock %}

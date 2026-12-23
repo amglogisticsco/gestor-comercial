@@ -4,7 +4,8 @@ from datetime import date, timedelta
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from .. import db
-from ..models import CATEGORIAS_PAGO, AbonoCartera, Cliente, CuentaCartera, Operacion, Proveedor
+from ..models import (CATEGORIAS_PAGO, AbonoCartera, Anticipo, AnticipoRecibido, Cliente, CuentaCartera, Operacion,
+                      Proveedor)
 from . import a_fecha, a_numero, obtener
 from .usuarios import con_finanzas
 
@@ -16,7 +17,7 @@ PLAZO_DIAS = 30
 def resumen():
     """Saldos por moneda, vencidos y gastos del mes."""
     cuentas = CuentaCartera.query.all()
-    totales = {t: {} for t in ("cobrar", "cobrar_vencido", "pagar", "pagar_vencido", "gastos_mes")}
+    totales = {t: {} for t in ("cobrar", "cobrar_vencido", "pagar", "pagar_vencido", "gastos_mes", "anticipos")}
 
     def sumar(clave, moneda, valor):
         if valor:
@@ -29,6 +30,8 @@ def resumen():
             sumar(c.tipo + "_vencido", c.moneda, c.saldo)
         if c.tipo == "pagar" and c.fecha and c.fecha >= inicio_mes and c.categoria != "Proveedor de operación":
             sumar("gastos_mes", c.moneda, c.valor)
+    for a in AnticipoRecibido.query.all():
+        sumar("anticipos", a.moneda, max(a.disponible, 0))
     return totales
 
 
@@ -148,7 +151,8 @@ def editar(ident):
 @bp.route("/<int:ident>")
 @con_finanzas
 def ver_cuenta(ident):
-    return render_template("cartera/ver.html", c=obtener(CuentaCartera, ident))
+    cuenta = obtener(CuentaCartera, ident)
+    return render_template("cartera/ver.html", c=cuenta, anticipos=_anticipos_para(cuenta))
 
 
 @bp.route("/<int:ident>/abonos", methods=["POST"])
@@ -187,3 +191,125 @@ def eliminar(ident):
     db.session.commit()
     flash("Registro eliminado.", "ok")
     return redirect(url_for("cartera.lista", tipo=tipo))
+
+
+# ---------------------------------------------------------------- Anticipos de clientes
+
+def _anticipos_para(cuenta):
+    """Anticipos con dinero disponible del mismo cliente y la misma moneda."""
+    if cuenta.tipo != "cobrar" or cuenta.saldo <= 0:
+        return []
+    return [a for a in AnticipoRecibido.query.filter_by(moneda=cuenta.moneda).order_by(AnticipoRecibido.fecha).all()
+            if a.disponible > 0 and (a.cliente_id == cuenta.cliente_id if cuenta.cliente_id
+                                     else (a.tercero or "").lower() == (cuenta.tercero or "").lower())]
+
+
+@bp.route("/anticipos")
+@con_finanzas
+def anticipos():
+    ver = request.args.get("ver", "disponibles")
+    lista_anticipos = AnticipoRecibido.query.order_by(AnticipoRecibido.fecha.desc(), AnticipoRecibido.id.desc()).all()
+    if ver != "todos":
+        lista_anticipos = [a for a in lista_anticipos if a.disponible > 0]
+    return render_template("cartera/anticipos.html", anticipos=lista_anticipos, ver=ver, totales=resumen())
+
+
+@bp.route("/anticipos/nuevo", methods=["GET", "POST"])
+@con_finanzas
+def nuevo_anticipo():
+    solicitud = db.session.get(Anticipo, request.values.get("solicitud_id", type=int) or 0)
+    anticipo = AnticipoRecibido(fecha=date.today(), moneda="COP", valor=0, devuelto=0,
+                                cliente_id=request.args.get("cliente_id", type=int))
+    if solicitud and request.method == "GET":
+        anticipo.cliente_id, anticipo.do_id = solicitud.cliente_id, solicitud.do_id
+        anticipo.moneda, anticipo.valor = solicitud.moneda or "COP", solicitud.total
+        anticipo.nota = f"Solicitud de fondos {solicitud.numero}"
+    if request.method == "POST":
+        eleccion = request.form.get("tercero_id", "")
+        cliente = db.session.get(Cliente, int(eleccion)) if eleccion.isdigit() else None
+        do = db.session.get(Operacion, request.form.get("do_id", type=int) or 0)
+        anticipo.cliente_id = cliente.id if cliente else None
+        anticipo.tercero = cliente.razon_social if cliente else request.form.get("tercero", "").strip()
+        anticipo.fecha = a_fecha(request.form.get("fecha")) or date.today()
+        anticipo.moneda = request.form.get("moneda") if request.form.get("moneda") in ("COP", "USD", "EUR") else "COP"
+        anticipo.valor = a_numero(request.form.get("valor"), 0)
+        anticipo.do_id = do.id if do else None
+        anticipo.solicitud_id = solicitud.id if solicitud else None
+        anticipo.nota = request.form.get("nota", "").strip()
+        if not anticipo.tercero:
+            flash("Elige o escribe el cliente que entregó el anticipo.", "error")
+        elif anticipo.valor <= 0:
+            flash("Escribe el valor recibido.", "error")
+        else:
+            db.session.add(anticipo)
+            db.session.flush()
+            # La solicitud de fondos queda pagada cuando lo recibido la cubre
+            if solicitud and solicitud.estado != "anulada":
+                recibido = sum(a.valor for a in AnticipoRecibido.query.filter_by(solicitud_id=solicitud.id,
+                                                                                 moneda=solicitud.moneda or "COP"))
+                if recibido + 0.005 >= solicitud.total:
+                    solicitud.estado, solicitud.fecha_pago = "pagada", anticipo.fecha
+            db.session.commit()
+            flash("Anticipo registrado.", "ok")
+            return redirect(url_for("cartera.ver_anticipo", ident=anticipo.id))
+    return render_template("cartera/anticipo_form.html", a=anticipo, solicitud=solicitud,
+                           clientes=Cliente.query.filter_by(activo=True).order_by(Cliente.razon_social).all(),
+                           operaciones=Operacion.query.order_by(Operacion.id.desc()).all())
+
+
+@bp.route("/anticipos/<int:ident>")
+@con_finanzas
+def ver_anticipo(ident):
+    anticipo = obtener(AnticipoRecibido, ident)
+    facturas = [c for c in CuentaCartera.query.filter_by(tipo="cobrar", moneda=anticipo.moneda)
+                .order_by(CuentaCartera.vence).all()
+                if c.saldo > 0 and anticipo.disponible > 0 and (
+                    c.cliente_id == anticipo.cliente_id if anticipo.cliente_id
+                    else (c.tercero or "").lower() == (anticipo.tercero or "").lower())]
+    return render_template("cartera/anticipo_ver.html", a=anticipo, facturas=facturas)
+
+
+@bp.route("/anticipos/<int:ident>/aplicar", methods=["POST"])
+@con_finanzas
+def aplicar_anticipo(ident):
+    """Cruza el anticipo con una factura: se aplica lo que alcance (disponible o saldo)."""
+    anticipo = obtener(AnticipoRecibido, ident)
+    cuenta = obtener(CuentaCartera, request.form.get("cuenta_id", type=int) or 0)
+    valor = min(anticipo.disponible, cuenta.saldo)
+    mismo = (anticipo.cliente_id == cuenta.cliente_id if anticipo.cliente_id or cuenta.cliente_id
+             else (anticipo.tercero or "").lower() == (cuenta.tercero or "").lower())
+    if cuenta.tipo != "cobrar" or cuenta.moneda != anticipo.moneda or not mismo or valor <= 0:
+        flash("Ese anticipo no se puede aplicar a esa factura.", "error")
+    else:
+        cuenta.abonos.append(AbonoCartera(fecha=date.today(), valor=valor, anticipo=anticipo,
+                                          nota=f"Anticipo del {anticipo.fecha:%d/%m/%Y}"))
+        db.session.commit()
+        flash("Anticipo aplicado a la factura.", "ok")
+    return redirect(url_for("cartera.ver_cuenta", ident=cuenta.id))
+
+
+@bp.route("/anticipos/<int:ident>/devolver", methods=["POST"])
+@con_finanzas
+def devolver_anticipo(ident):
+    anticipo = obtener(AnticipoRecibido, ident)
+    valor = a_numero(request.form.get("valor"), 0)
+    if valor <= 0 or round(valor - anticipo.disponible, 2) > 0:
+        flash("El valor a devolver debe ser mayor que cero y no superar lo disponible.", "error")
+    else:
+        anticipo.devuelto = round((anticipo.devuelto or 0) + valor, 2)
+        db.session.commit()
+        flash("Devolución registrada.", "ok")
+    return redirect(url_for("cartera.ver_anticipo", ident=anticipo.id))
+
+
+@bp.route("/anticipos/<int:ident>/eliminar", methods=["POST"])
+@con_finanzas
+def eliminar_anticipo(ident):
+    anticipo = obtener(AnticipoRecibido, ident)
+    if anticipo.aplicaciones:
+        flash("Este anticipo está aplicado a facturas. Quita primero esos abonos.", "error")
+        return redirect(url_for("cartera.ver_anticipo", ident=anticipo.id))
+    db.session.delete(anticipo)
+    db.session.commit()
+    flash("Anticipo eliminado.", "ok")
+    return redirect(url_for("cartera.anticipos"))

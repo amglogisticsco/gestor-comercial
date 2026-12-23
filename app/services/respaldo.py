@@ -94,6 +94,12 @@ def excel():
            for c in cuentas])
     _hoja(libro, "Abonos", ["A quién", "Factura", "Fecha", "Valor", "Moneda", "Nota"],
           [[c.tercero, c.numero, a.fecha, a.valor, c.moneda, a.nota] for c in cuentas for a in c.abonos])
+    from ..models import AnticipoRecibido
+
+    _hoja(libro, "Anticipos recibidos", ["Cliente", "Fecha", "Moneda", "Recibido", "Aplicado", "Devuelto",
+                                         "Disponible", "DO", "Detalle"],
+          [[a.tercero, a.fecha, a.moneda, a.valor, a.aplicado, a.devuelto, a.disponible, a.do.numero if a.do else "", a.nota]
+           for a in AnticipoRecibido.query.order_by(AnticipoRecibido.id)])
     salida = io.BytesIO()
     libro.save(salida)
     return f"Copia {Empresa.actual().nombre} {datetime.now():%Y-%m-%d}.xlsx", salida.getvalue()

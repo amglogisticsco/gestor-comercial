@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono with context %}
+{% block titulo %}Anticipos de clientes{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Anticipos de clientes</h1><p>Dinero recibido antes de la factura. Se aplica después a las facturas del cliente.</p></div>
+  <a class="btn btn-primario" href="{{ url_for('cartera.nuevo_anticipo') }}">{{ icono('mas') }} Anticipo recibido</a>
+</div>
+<div class="pestanas">
+  <a href="{{ url_for('cartera.lista', tipo='cobrar') }}">Por cobrar</a>
+  <a href="{{ url_for('cartera.lista', tipo='pagar') }}">Por pagar y gastos</a>
+  <a href="{{ url_for('cartera.anticipos') }}" class="activo">Anticipos de clientes</a>
+</div>
+<div class="tarjeta">
+  <div class="tarjeta-cab">
+    <span class="small muted">Sin aplicar: <strong>{% for m, v in totales.anticipos.items() %}{{ v|moneda(m) }}{{ ' · ' if not loop.last }}{% else %}$ 0{% endfor %}</strong></span>
+    <form method="get"><select name="ver" onchange="this.form.submit()" style="width:auto"><option value="disponibles">Con saldo disponible</option><option value="todos" {{ 'selected' if ver == 'todos' }}>Todos</option></select></form>
+  </div>
+  {% if anticipos %}
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Cliente</th><th>Fecha</th><th>Detalle</th><th class="der">Recibido</th><th class="der">Aplicado</th><th class="der">Disponible</th></tr></thead>
+    <tbody>{% for a in anticipos %}
+      <tr><td><a class="principal-celda" href="{{ url_for('cartera.ver_anticipo', ident=a.id) }}">{{ a.tercero }}</a>{% if a.do %}<div class="small muted">{{ a.do.numero }}</div>{% endif %}</td>
+        <td class="small">{{ a.fecha|fecha }}</td><td class="small">{{ a.nota or '—' }}</td>
+        <td class="der num">{{ a.valor|moneda(a.moneda) }}</td><td class="der num">{{ a.aplicado|moneda(a.moneda) }}</td>
+        <td class="der num"><strong>{{ a.disponible|moneda(a.moneda) }}</strong></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<div class="vacio">No hay anticipos{{ ' con saldo' if ver != 'todos' }}.</div>{% endif %}
+</div>
+{% endblock %}

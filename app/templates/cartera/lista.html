@@ -8,6 +8,7 @@
 <div class="encabezado">
   <div><h1>Cartera y gastos</h1><p>Lo que te deben, lo que debes y los gastos de la empresa. Las facturas de venta se hacen en Siigo.</p></div>
   <div class="acciones">
+    <a class="btn" href="{{ url_for('cartera.nuevo_anticipo') }}">{{ icono('mas') }} Anticipo recibido</a>
     <a class="btn" href="{{ url_for('cartera.nueva', tipo='pagar') }}">{{ icono('mas') }} Cuenta por pagar o gasto</a>
     <a class="btn btn-primario" href="{{ url_for('cartera.nueva', tipo='cobrar') }}">{{ icono('mas') }} Factura por cobrar</a>
   </div>
@@ -19,10 +20,13 @@
     <div class="detalle {{ 'txt-error' if totales.pagar_vencido }}">{% if totales.pagar_vencido %}Vencido: {% for m, v in totales.pagar_vencido.items() %}{{ v|moneda(m) }} {% endfor %}{% else %}Nada vencido{% endif %}</div></div>
   <div class="tarjeta kpi"><div class="etiqueta">Gastos de este mes</div><div class="valor">{{ montos(totales.gastos_mes) }}</div>
     <div class="detalle">de la empresa, sin proveedores de operación</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Anticipos sin aplicar</div><div class="valor">{{ montos(totales.anticipos) }}</div>
+    <div class="detalle">dinero de clientes por cruzar o devolver</div></div>
 </div>
 <div class="pestanas">
   <a href="{{ url_for('cartera.lista', tipo='cobrar') }}" class="{{ 'activo' if tipo == 'cobrar' }}">Por cobrar</a>
   <a href="{{ url_for('cartera.lista', tipo='pagar') }}" class="{{ 'activo' if tipo == 'pagar' }}">Por pagar y gastos</a>
+  <a href="{{ url_for('cartera.anticipos') }}">Anticipos de clientes</a>
 </div>
 <div class="tarjeta">
   <div class="tarjeta-cab">

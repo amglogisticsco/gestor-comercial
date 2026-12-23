@@ -1282,14 +1282,42 @@ class AbonoCartera(db.Model):
     fecha = db.Column(db.Date, default=date.today)
     valor = db.Column(db.Float, default=0)
     nota = db.Column(db.String(160), default="")
+    anticipo_id = db.Column(db.Integer, db.ForeignKey("anticipo_recibido.id"), nullable=True)  # si salió de un anticipo
 
     cuenta = db.relationship("CuentaCartera", back_populates="abonos")
+    anticipo = db.relationship("AnticipoRecibido", back_populates="aplicaciones")
 
 
-def _soltar_de_cartera(campo):
-    """Al borrar un cliente, proveedor o DO, sus cuentas se conservan (con el nombre como texto)."""
+class AnticipoRecibido(db.Model):
+    """Dinero que el cliente entrega antes de la factura; se aplica después a sus facturas o se devuelve."""
+    id = db.Column(db.Integer, primary_key=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), nullable=True)
+    tercero = db.Column(db.String(160), default="")
+    fecha = db.Column(db.Date, default=date.today)
+    moneda = db.Column(db.String(3), default="COP")
+    valor = db.Column(db.Float, default=0)
+    devuelto = db.Column(db.Float, default=0)
+    do_id = db.Column(db.Integer, db.ForeignKey("operacion.id"), nullable=True)
+    solicitud_id = db.Column(db.Integer, db.ForeignKey("anticipo.id"), nullable=True)  # solicitud de fondos
+    nota = db.Column(db.String(200), default="")
+
+    do = db.relationship("Operacion")
+    solicitud = db.relationship("Anticipo")
+    aplicaciones = db.relationship("AbonoCartera", back_populates="anticipo", order_by="AbonoCartera.fecha")
+
+    @property
+    def aplicado(self):
+        return round(sum(a.valor or 0 for a in self.aplicaciones), 2)
+
+    @property
+    def disponible(self):
+        return round((self.valor or 0) - self.aplicado - (self.devuelto or 0), 2)
+
+
+def _soltar_de_cartera(campo, modelo=None):
+    """Al borrar un cliente, proveedor o DO, sus cuentas y anticipos se conservan (con el nombre como texto)."""
     def soltar(_mapper, conexion, objeto):
-        tabla = CuentaCartera.__table__
+        tabla = (modelo or CuentaCartera).__table__
         conexion.execute(tabla.update().where(tabla.c[campo] == objeto.id).values({campo: None}))
     return soltar
 
@@ -1297,6 +1325,9 @@ def _soltar_de_cartera(campo):
 db.event.listen(Cliente, "after_delete", _soltar_de_cartera("cliente_id"))
 db.event.listen(Proveedor, "after_delete", _soltar_de_cartera("proveedor_id"))
 db.event.listen(Operacion, "after_delete", _soltar_de_cartera("do_id"))
+db.event.listen(Cliente, "after_delete", _soltar_de_cartera("cliente_id", AnticipoRecibido))
+db.event.listen(Operacion, "after_delete", _soltar_de_cartera("do_id", AnticipoRecibido))
+db.event.listen(Anticipo, "after_delete", _soltar_de_cartera("solicitud_id", AnticipoRecibido))
 
 
 class HitoDO(db.Model):

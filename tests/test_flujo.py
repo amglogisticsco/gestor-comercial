@@ -1133,3 +1133,47 @@ def test_cartera_y_gastos(cliente_http):
         db.session.commit()
         cuenta = db.session.get(CuentaCartera, ident)
         assert cuenta.cliente_id is None and cuenta.tercero == "Tutto Mare"
+
+
+def test_anticipos_de_clientes(cliente_http):
+    from app.models import Anticipo, AnticipoRecibido, CuentaCartera
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli, otro = Cliente(razon_social="Tutto Mare"), Cliente(razon_social="Otro")
+        db.session.add_all([cli, otro])
+        db.session.commit()
+        sf = Anticipo(numero="SF-2026-0009", cliente_id=cli.id, moneda="COP", estado="enviada", fob=0)
+        from app.models import ItemAnticipo
+        sf.items = [ItemAnticipo(descripcion="Fletes", valor=1_000_000)]
+        db.session.add(sf)
+        db.session.commit()
+        cid, oid, sid = cli.id, otro.id, sf.id
+    assert 'value="1000000"' in c.get(f"/cartera/anticipos/nuevo?solicitud_id={sid}").get_data(as_text=True).replace(".", "")
+    r = post(c, f"/cartera/anticipos/nuevo?solicitud_id={sid}", {"solicitud_id": str(sid), "tercero_id": str(cid),
+                                                              "valor": "1.000.000", "moneda": "COP"})
+    assert "Anticipo registrado." in r.get_data(as_text=True)
+    with c.app.app_context():
+        assert db.session.get(Anticipo, sid).estado == "pagada"
+        aid = AnticipoRecibido.query.one().id
+    post(c, "/cartera/nueva", {"tipo": "cobrar", "tercero_id": f"c{cid}", "numero": "FV-1", "valor": "600.000"})
+    post(c, "/cartera/nueva", {"tipo": "cobrar", "tercero_id": f"c{oid}", "numero": "FV-2", "valor": "600.000"})
+    with c.app.app_context():
+        f1 = CuentaCartera.query.filter_by(numero="FV-1").one().id
+        f2 = CuentaCartera.query.filter_by(numero="FV-2").one().id
+    assert "tiene anticipos disponibles" in c.get(f"/cartera/{f1}").get_data(as_text=True)
+    url = f"/cartera/anticipos/{aid}"
+    assert "no se puede aplicar" in post(c, url + "/aplicar", {"cuenta_id": str(f2)}, desde=url).get_data(as_text=True)
+    post(c, url + "/aplicar", {"cuenta_id": str(f1)}, desde=url)
+    with c.app.app_context():
+        assert db.session.get(CuentaCartera, f1).saldo == 0
+        assert db.session.get(AnticipoRecibido, aid).disponible == 400_000
+    assert "Quita primero" in post(c, url + "/eliminar", {}, desde=url).get_data(as_text=True)
+    post(c, url + "/devolver", {"valor": "100.000"}, desde=url)
+    # Al borrar la factura, el dinero vuelve a estar disponible
+    post(c, f"/cartera/{f1}/eliminar", {}, desde=f"/cartera/{f1}")
+    with c.app.app_context():
+        assert db.session.get(AnticipoRecibido, aid).disponible == 900_000
+    for ruta in ["/cartera/", "/cartera/anticipos", url, f"/anticipos/{sid}", "/configuracion/copia.xlsx"]:
+        assert c.get(ruta).status_code == 200, ruta

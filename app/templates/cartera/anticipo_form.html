@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block titulo %}Anticipo recibido{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div>
+  <div class="migas"><a href="{{ url_for('cartera.anticipos') }}">Anticipos de clientes</a></div>
+  <h1>Anticipo recibido</h1>
+  {% if solicitud %}<p>Dinero recibido por la solicitud de fondos {{ solicitud.numero }}. Cambia el valor si el cliente entregó otro.</p>{% endif %}
+</div></div>
+<form method="post" class="tarjeta" style="max-width:920px">
+  {{ csrf() }}{% if solicitud %}<input type="hidden" name="solicitud_id" value="{{ solicitud.id }}">{% endif %}
+  <div class="seccion-form"><div class="form-grid">
+    <div class="c-6"><label>Cliente <span class="opc">(del Directorio)</span></label>
+      <select name="tercero_id" id="tercero-sel"><option value="">— escribir el nombre —</option>
+        {% for x in clientes %}<option value="{{ x.id }}" {{ 'selected' if x.id == a.cliente_id }}>{{ x.razon_social }}</option>{% endfor %}</select></div>
+    <div class="c-6"><label>Nombre <span class="opc">(si no está en la lista)</span></label><input type="text" name="tercero" id="tercero-txt" value="{{ a.tercero or '' }}"></div>
+    <div class="c-3"><label>Fecha de recibido</label><input type="date" name="fecha" value="{{ a.fecha.isoformat() if a.fecha }}"></div>
+    <div class="c-2"><label>Moneda</label><select name="moneda">{% for m in ['COP', 'USD', 'EUR'] %}<option {{ 'selected' if m == a.moneda }}>{{ m }}</option>{% endfor %}</select></div>
+    <div class="c-3"><label>Valor recibido</label><input type="text" name="valor" value="{{ a.valor|crudo if a.valor }}" inputmode="decimal" required></div>
+    <div class="c-4"><label>DO <span class="opc">(opcional)</span></label><select name="do_id"><option value="">Sin DO</option>
+      {% for o in operaciones %}<option value="{{ o.id }}" {{ 'selected' if o.id == a.do_id }}>{{ o.numero }} · {{ o.cliente.razon_social }}</option>{% endfor %}</select></div>
+    <div class="c-12"><label>Detalle <span class="opc">(banco, referencia o para qué es)</span></label><input type="text" name="nota" value="{{ a.nota or '' }}"></div>
+  </div></div>
+  <div class="pie-form"><a class="btn" href="{{ url_for('cartera.anticipos') }}">Cancelar</a><button class="btn btn-primario" type="submit">Guardar anticipo</button></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+const sel = document.getElementById('tercero-sel'), txt = document.getElementById('tercero-txt');
+const atar = () => { txt.disabled = !!sel.value; if (sel.value) txt.value = sel.selectedOptions[0].textContent; };
+sel.addEventListener('change', () => { if (!sel.value) txt.value = ''; atar(); }); atar();
+</script>
+{% endblock %}

@@ -1210,3 +1210,11 @@ def test_estado_de_cuenta(cliente_http):
     post(c, "/login", {"email": "l@amg.test", "clave": "clave-laura"})
     assert c.get(f"/correos/{bid}").status_code == 403
     assert c.get(f"/cartera/estado/{cid}.pdf").status_code == 403
+
+
+def test_aviso_de_espacio(cliente_http):
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    assert "Espacio en el servidor" not in c.get("/").get_data(as_text=True)
+    c.app.config["DISCO_GB"] = 0.00001  # disco diminuto para forzar el aviso
+    assert "Espacio en el servidor" in c.get("/").get_data(as_text=True)

@@ -25,8 +25,8 @@
   <div class="tarjeta-cab"><h2>Recordatorios</h2><span class="small muted">{{ avisos|length }} {{ 'pendiente' if avisos|length == 1 else 'pendientes' }}</span></div>
   <ul class="lista-simple">{% for a in avisos %}
     <li><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="punto-aviso p-{{ a.nivel }}"></span>
-      <div style="min-width:0"><a class="principal-celda" href="{{ url_for(a.url[0], ident=a.url[1]) }}">{{ a.texto }}</a><div class="small muted">{{ a.detalle }}</div></div></div>
-      <a class="btn btn-sm" href="{{ url_for(a.url[0], ident=a.url[1]) }}">{{ a.accion }}</a></li>
+      <div style="min-width:0"><a class="principal-celda" href="{{ url_for(a.url[0], ident=a.url[1]) if a.url[1] else url_for(a.url[0]) }}">{{ a.texto }}</a><div class="small muted">{{ a.detalle }}</div></div></div>
+      <a class="btn btn-sm" href="{{ url_for(a.url[0], ident=a.url[1]) if a.url[1] else url_for(a.url[0]) }}">{{ a.accion }}</a></li>
   {% endfor %}</ul>
 </div>
 {% endif %}

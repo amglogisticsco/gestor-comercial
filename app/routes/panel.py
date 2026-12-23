@@ -2,12 +2,14 @@ from datetime import date
 
 from flask import Blueprint, render_template
 
+from flask import current_app
 from flask_login import current_user
 from ..filtros import moneda as fmt
-from ..models import CuentaCartera, Anticipo, Correo, Cotizacion, Operacion
+from ..models import CuentaCartera, espacio_usado, Anticipo, Correo, Cotizacion, Operacion
 
 DIAS_SIN_RESPUESTA = 3  # cotización enviada sin respuesta
 DIAS_VENCE = 3  # facturas y gastos próximos a vencer
+AVISO_DISCO = 70  # % de disco usado a partir del cual se avisa
 DIAS_ETA = 3  # carga que llega pronto
 
 
@@ -49,6 +51,13 @@ def recordatorios(hoy):
             avisos.append({"nivel": "error" if dias < 0 else "alerta", "orden": 1 if dias < 0 else 2,
                            "texto": f"{que}: {c.tercero}", "detalle": f"{fmt(c.saldo, c.moneda)} · {cuando}",
                            "url": ("cartera.ver_cuenta", c.id), "accion": "Ver"})
+    if current_user.es_admin:
+        total = current_app.config["DISCO_GB"] * 1024 ** 3
+        pct = round(espacio_usado() / total * 100) if total else 0
+        if pct >= AVISO_DISCO:
+            avisos.append({"nivel": "error" if pct >= 90 else "alerta", "orden": 1, "texto": "Espacio en el servidor",
+                           "detalle": f"Va en {pct} %. Descarga y archiva los DO cerrados.",
+                           "url": ("operaciones.lista", None), "accion": "Ver DO"})
     return sorted(avisos, key=lambda x: x["orden"])
 from ..services import cumpleanos
 

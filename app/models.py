@@ -1415,8 +1415,8 @@ def _borrar_documento_del_disco(_mapper, _conexion, doc):
 
 
 def espacio_usado():
-    """Bytes de archivos guardados en el servidor (documentos de DO + adjuntos de correos + logo)."""
-    carpeta = Path(current_app.config["UPLOAD_DIR"])
+    """Bytes que ocupa todo lo que vive en el disco: base de datos, documentos, adjuntos, logo y firmas."""
+    carpeta = Path(current_app.config["UPLOAD_DIR"]).parent
     if not carpeta.exists():
         return 0
     return sum(f.stat().st_size for f in carpeta.rglob("*") if f.is_file())

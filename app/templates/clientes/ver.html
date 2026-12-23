@@ -19,6 +19,34 @@
 
 <div class="rejilla-3-1">
   <div>
+    <div class="tarjeta" id="documentos">
+      <div class="tarjeta-cab"><h2>Documentos</h2>
+        {% if cliente.documentos %}<a class="btn btn-sm" href="{{ url_for('clientes.documentos_zip', ident=cliente.id) }}">{{ icono('descargar') }} Descargar ZIP</a>{% endif %}</div>
+      {% if cliente.documentos %}
+      <ul class="lista-simple">{% for d in cliente.documentos %}
+        <li style="display:block">
+          <div style="display:flex;gap:10px;align-items:flex-start">
+            <div style="min-width:0;flex:1"><a class="principal-celda" href="{{ url_for('clientes.ver_documento', ident=cliente.id, doc_id=d.id) }}" target="_blank">{{ d.categoria }}</a>
+              <div class="small muted" style="word-break:break-word">{{ d.nombre }} · {{ d.tamano|tamano }}</div></div>
+            <span class="badge {{ {'vigente': 'b-aprobada', 'por_vencer': 'b-pendiente', 'vencido': 'b-error'}[d.estado] }}">{{ {'vigente': 'Vigente', 'por_vencer': 'Por vencer', 'vencido': 'Vencido'}[d.estado] }}</span>
+            <form class="en-linea" method="post" action="{{ url_for('clientes.quitar_documento', ident=cliente.id, doc_id=d.id) }}">{{ csrf() }}<button class="btn-link small" type="submit" data-confirmar="¿Eliminar «{{ d.nombre }}»?" style="color:var(--error)">Quitar</button></form>
+          </div>
+          <form method="post" action="{{ url_for('clientes.fechas_documento', ident=cliente.id, doc_id=d.id) }}" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:8px">{{ csrf() }}
+            <label class="small" style="margin:0;display:flex;gap:6px;align-items:center">Aprobado <input type="date" name="aprobado" value="{{ d.aprobado.isoformat() if d.aprobado }}" style="width:150px;height:32px"></label>
+            <label class="small" style="margin:0;display:flex;gap:6px;align-items:center">Vence <input type="date" name="vence" value="{{ d.vence.isoformat() if d.vence }}" style="width:150px;height:32px"></label>
+            <button class="btn btn-sm" type="submit">Guardar fechas</button></form>
+        </li>
+      {% endfor %}</ul>
+      {% else %}<div class="vacio">Sin documentos. Sube el RUT, la Cámara de Comercio, el mandato…</div>{% endif %}
+      <form method="post" action="{{ url_for('clientes.subir_documentos', ident=cliente.id) }}" enctype="multipart/form-data" class="form-mov">{{ csrf() }}
+        <select name="categoria">{% for x in categorias_cliente %}<option>{{ x }}</option>{% endfor %}</select>
+        <label class="small" style="margin:0;display:flex;gap:6px;align-items:center">Aprobado <input type="date" name="aprobado" value="{{ hoy().isoformat() }}"></label>
+        <input type="file" name="documentos" multiple required style="flex:1;min-width:200px">
+        <button class="btn btn-primario" type="submit">{{ icono('mas') }} Subir</button>
+        <span class="small muted" style="flex-basis:100%">El vencimiento queda a un año de la aprobación; puedes cambiarlo. Se avisa 30 días antes.</span>
+      </form>
+    </div>
+
     <div class="tarjeta">
       <div class="tarjeta-cab"><h2>Cotizaciones</h2></div>
       {% if cliente.cotizaciones %}

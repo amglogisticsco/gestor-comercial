@@ -5,7 +5,7 @@ from flask import Blueprint, render_template
 from flask import current_app
 from flask_login import current_user
 from ..filtros import moneda as fmt
-from ..models import CuentaCartera, espacio_usado, Anticipo, Correo, Cotizacion, Operacion
+from ..models import CuentaCartera, DocumentoCliente, documentos_vigentes, espacio_usado, Anticipo, Correo, Cotizacion, Operacion
 
 DIAS_SIN_RESPUESTA = 3  # cotización enviada sin respuesta
 DIAS_VENCE = 3  # facturas y gastos próximos a vencer
@@ -51,6 +51,13 @@ def recordatorios(hoy):
             avisos.append({"nivel": "error" if dias < 0 else "alerta", "orden": 1 if dias < 0 else 2,
                            "texto": f"{que}: {c.tercero}", "detalle": f"{fmt(c.saldo, c.moneda)} · {cuando}",
                            "url": ("cartera.ver_cuenta", c.id), "accion": "Ver"})
+    for d in documentos_vigentes(DocumentoCliente.query.all()):
+        if d.estado == "vigente" or not d.cliente.activo:
+            continue
+        cuando = "vence hoy" if d.dias == 0 else (f"vence en {_dias(d.dias)}" if d.dias > 0 else f"venció hace {_dias(-d.dias)}")
+        avisos.append({"nivel": "error" if d.dias < 0 else "alerta", "orden": 2,
+                       "texto": f"{d.categoria} · {d.cliente.razon_social}", "detalle": f"El documento {cuando}",
+                       "url": ("clientes.ver", d.cliente_id), "accion": "Renovar"})
     if current_user.es_admin:
         total = current_app.config["DISCO_GB"] * 1024 ** 3
         pct = round(espacio_usado() / total * 100) if total else 0

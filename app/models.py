@@ -1333,6 +1333,70 @@ db.event.listen(Operacion, "after_delete", _soltar_de_cartera("do_id", AnticipoR
 db.event.listen(Anticipo, "after_delete", _soltar_de_cartera("solicitud_id", AnticipoRecibido))
 
 
+# ---------------------------------------------------------------- Documentos del cliente (con vencimiento)
+CATEGORIAS_CLIENTE = ["RUT", "Cámara de Comercio", "Mandato aduanero", "Cédula representante legal",
+                      "Estados financieros", "Referencias comerciales y bancarias", "Póliza", "Registro o visto bueno",
+                      "Otros"]
+DIAS_AVISO_DOCUMENTO = 30
+
+
+def sumar_un_anio(fecha):
+    try:
+        return fecha.replace(year=fecha.year + 1)
+    except ValueError:  # 29 de febrero
+        return fecha.replace(year=fecha.year + 1, day=28)
+
+
+class DocumentoCliente(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), nullable=False)
+    categoria = db.Column(db.String(60), default="Otros")
+    nombre = db.Column(db.String(200), nullable=False)
+    archivo = db.Column(db.String(260), nullable=False)  # ruta relativa dentro de UPLOAD_DIR
+    tamano = db.Column(db.Integer, default=0)
+    aprobado = db.Column(db.Date, default=date.today)
+    vence = db.Column(db.Date, nullable=True)
+    creado = db.Column(db.DateTime, default=datetime.now)
+
+    cliente = db.relationship("Cliente", backref=db.backref(
+        "documentos", cascade="all, delete-orphan", order_by="DocumentoCliente.categoria, DocumentoCliente.id"))
+
+    @property
+    def ruta(self):
+        return Path(current_app.config["UPLOAD_DIR"]) / self.archivo
+
+    @property
+    def dias(self):
+        return (self.vence - date.today()).days if self.vence else None
+
+    @property
+    def estado(self):
+        if self.dias is None:
+            return "vigente"
+        if self.dias < 0:
+            return "vencido"
+        return "por_vencer" if self.dias <= DIAS_AVISO_DOCUMENTO else "vigente"
+
+
+def documentos_vigentes(documentos):
+    """El más reciente de cada tipo por cliente: al subir la renovación, el anterior deja de avisar."""
+    ultimos = {}
+    for d in documentos:
+        llave = (d.cliente_id, d.categoria, d.nombre if d.categoria == "Otros" else "")
+        actual = ultimos.get(llave)
+        if actual is None or (d.vence or date.max, d.id) > (actual.vence or date.max, actual.id):
+            ultimos[llave] = d
+    return list(ultimos.values())
+
+
+@db.event.listens_for(DocumentoCliente, "after_delete")
+def _borrar_documento_cliente(_mapper, _conexion, doc):
+    try:
+        doc.ruta.unlink(missing_ok=True)
+    except (OSError, RuntimeError):
+        pass
+
+
 class EstadoCuenta:
     """Foto al día de lo que un cliente debe y de sus anticipos sin aplicar."""
 

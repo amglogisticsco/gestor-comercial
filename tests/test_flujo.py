@@ -1218,3 +1218,45 @@ def test_aviso_de_espacio(cliente_http):
     assert "Espacio en el servidor" not in c.get("/").get_data(as_text=True)
     c.app.config["DISCO_GB"] = 0.00001  # disco diminuto para forzar el aviso
     assert "Espacio en el servidor" in c.get("/").get_data(as_text=True)
+
+
+def test_documentos_del_cliente(cliente_http):
+    import io
+    import zipfile
+    from datetime import timedelta
+
+    from app.models import DocumentoCliente, sumar_un_anio
+
+    assert sumar_un_anio(date(2028, 2, 29)) == date(2029, 2, 28)
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Tutto Mare")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+    url = f"/clientes/{cid}"
+
+    def subir(aprobado, nombre="rut.pdf"):
+        datos = {"categoria": "RUT", "aprobado": aprobado.isoformat(), "documentos": (io.BytesIO(b"%PDF-1"), nombre),
+                 "_csrf": csrf(c, url)}
+        return c.post(url + "/documentos", data=datos, content_type="multipart/form-data", follow_redirects=True)
+
+    hace_un_anio = date.today() - timedelta(days=350)
+    assert "documento subido" in subir(hace_un_anio).get_data(as_text=True)
+    with c.app.app_context():
+        doc = DocumentoCliente.query.one()
+        assert doc.vence == sumar_un_anio(hace_un_anio) and doc.estado == "por_vencer"
+        ruta, did = doc.ruta, doc.id
+    assert "RUT · Tutto Mare" in c.get("/").get_data(as_text=True)
+    z = zipfile.ZipFile(io.BytesIO(c.get(url + "/documentos.zip").data))
+    assert z.namelist() == ["RUT/rut.pdf"]
+    subir(date.today(), "rut-nuevo.pdf")  # la renovación apaga el aviso del anterior
+    assert "RUT · Tutto Mare" not in c.get("/").get_data(as_text=True)
+    assert c.get(url + f"/documentos/{did}").status_code == 200
+    post(c, url + f"/documentos/{did}/fechas", {"aprobado": date.today().isoformat(), "vence": ""}, desde=url)
+    with c.app.app_context():
+        assert db.session.get(DocumentoCliente, did).vence == sumar_un_anio(date.today())
+    post(c, url + f"/documentos/{did}/quitar", {}, desde=url)
+    assert not ruta.exists()
+    assert c.get("/configuracion/copia.xlsx").status_code == 200

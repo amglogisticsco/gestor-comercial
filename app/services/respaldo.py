@@ -100,6 +100,11 @@ def excel():
                                          "Disponible", "DO", "Detalle"],
           [[a.tercero, a.fecha, a.moneda, a.valor, a.aplicado, a.devuelto, a.disponible, a.do.numero if a.do else "", a.nota]
            for a in AnticipoRecibido.query.order_by(AnticipoRecibido.id)])
+    from ..models import DocumentoCliente
+
+    _hoja(libro, "Documentos de clientes", ["Cliente", "Tipo", "Archivo", "Aprobado", "Vence", "Estado"],
+          [[d.cliente.razon_social, d.categoria, d.nombre, d.aprobado, d.vence, d.estado]
+           for d in DocumentoCliente.query.order_by(DocumentoCliente.cliente_id)])
     salida = io.BytesIO()
     libro.save(salida)
     return f"Copia {Empresa.actual().nombre} {datetime.now():%Y-%m-%d}.xlsx", salida.getvalue()

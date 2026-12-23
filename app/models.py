@@ -1227,6 +1227,78 @@ class MovimientoDO(db.Model):
     proveedor = db.relationship("Proveedor")
 
 
+# ---------------------------------------------------------------- Cartera y gastos (la facturación se hace en Siigo)
+CATEGORIAS_PAGO = ["Proveedor de operación", "Arriendo", "Servicios públicos", "Nómina y honorarios", "Impuestos",
+                   "Bancos y financieros", "Papelería y tecnología", "Otros gastos"]
+
+
+class CuentaCartera(db.Model):
+    """Factura por cobrar (a un cliente) o por pagar (proveedor o gasto de la empresa), con sus abonos."""
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(6), default="cobrar")  # cobrar | pagar
+    numero = db.Column(db.String(60), default="")  # N.º de factura (en ventas, el de Siigo)
+    tercero = db.Column(db.String(160), default="")
+    cliente_id = db.Column(db.Integer, db.ForeignKey("cliente.id"), nullable=True)
+    proveedor_id = db.Column(db.Integer, db.ForeignKey("proveedor.id"), nullable=True)
+    do_id = db.Column(db.Integer, db.ForeignKey("operacion.id"), nullable=True)
+    categoria = db.Column(db.String(40), default="")
+    concepto = db.Column(db.String(250), default="")
+    fecha = db.Column(db.Date, default=date.today)
+    vence = db.Column(db.Date, nullable=True)
+    moneda = db.Column(db.String(3), default="COP")
+    valor = db.Column(db.Float, default=0)
+    creado = db.Column(db.DateTime, default=datetime.now)
+
+    do = db.relationship("Operacion")
+    abonos = db.relationship("AbonoCartera", back_populates="cuenta", cascade="all, delete-orphan",
+                             order_by="AbonoCartera.fecha, AbonoCartera.id")
+
+    @property
+    def abonado(self):
+        return round(sum(a.valor or 0 for a in self.abonos), 2)
+
+    @property
+    def saldo(self):
+        return round((self.valor or 0) - self.abonado, 2)
+
+    @property
+    def dias_mora(self):
+        if self.saldo <= 0 or not self.vence:
+            return 0
+        return max(0, (date.today() - self.vence).days)
+
+    @property
+    def estado(self):
+        if self.saldo <= 0:
+            return "pagada"
+        if self.dias_mora:
+            return "vencida"
+        return "parcial" if self.abonos else "pendiente"
+
+
+class AbonoCartera(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    cuenta_id = db.Column(db.Integer, db.ForeignKey("cuenta_cartera.id"), nullable=False)
+    fecha = db.Column(db.Date, default=date.today)
+    valor = db.Column(db.Float, default=0)
+    nota = db.Column(db.String(160), default="")
+
+    cuenta = db.relationship("CuentaCartera", back_populates="abonos")
+
+
+def _soltar_de_cartera(campo):
+    """Al borrar un cliente, proveedor o DO, sus cuentas se conservan (con el nombre como texto)."""
+    def soltar(_mapper, conexion, objeto):
+        tabla = CuentaCartera.__table__
+        conexion.execute(tabla.update().where(tabla.c[campo] == objeto.id).values({campo: None}))
+    return soltar
+
+
+db.event.listen(Cliente, "after_delete", _soltar_de_cartera("cliente_id"))
+db.event.listen(Proveedor, "after_delete", _soltar_de_cartera("proveedor_id"))
+db.event.listen(Operacion, "after_delete", _soltar_de_cartera("do_id"))
+
+
 class HitoDO(db.Model):
     """Etapa cumplida (o estimada) del proceso, para el seguimiento al cliente."""
     id = db.Column(db.Integer, primary_key=True)

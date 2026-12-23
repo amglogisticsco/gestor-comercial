@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono with context %}
+{% block titulo %}Cartera y gastos{% endblock %}
+{% set colores = {'pendiente': 'b-pendiente', 'parcial': 'b-enviada', 'vencida': 'b-error', 'pagada': 'b-pagada'} %}
+{% set nombres = {'pendiente': 'Pendiente', 'parcial': 'Con abono', 'vencida': 'Vencida', 'pagada': 'Pagada'} %}
+{% macro montos(d) %}{% if d %}{% for m, v in d.items() %}<div>{{ v|moneda(m) }}</div>{% endfor %}{% else %}$ 0{% endif %}{% endmacro %}
+{% block contenido %}
+<div class="encabezado">
+  <div><h1>Cartera y gastos</h1><p>Lo que te deben, lo que debes y los gastos de la empresa. Las facturas de venta se hacen en Siigo.</p></div>
+  <div class="acciones">
+    <a class="btn" href="{{ url_for('cartera.nueva', tipo='pagar') }}">{{ icono('mas') }} Cuenta por pagar o gasto</a>
+    <a class="btn btn-primario" href="{{ url_for('cartera.nueva', tipo='cobrar') }}">{{ icono('mas') }} Factura por cobrar</a>
+  </div>
+</div>
+<div class="kpis">
+  <div class="tarjeta kpi"><div class="etiqueta">Te deben</div><div class="valor">{{ montos(totales.cobrar) }}</div>
+    <div class="detalle {{ 'txt-error' if totales.cobrar_vencido }}">{% if totales.cobrar_vencido %}Vencido: {% for m, v in totales.cobrar_vencido.items() %}{{ v|moneda(m) }} {% endfor %}{% else %}Nada vencido{% endif %}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Debes</div><div class="valor">{{ montos(totales.pagar) }}</div>
+    <div class="detalle {{ 'txt-error' if totales.pagar_vencido }}">{% if totales.pagar_vencido %}Vencido: {% for m, v in totales.pagar_vencido.items() %}{{ v|moneda(m) }} {% endfor %}{% else %}Nada vencido{% endif %}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Gastos de este mes</div><div class="valor">{{ montos(totales.gastos_mes) }}</div>
+    <div class="detalle">de la empresa, sin proveedores de operación</div></div>
+</div>
+<div class="pestanas">
+  <a href="{{ url_for('cartera.lista', tipo='cobrar') }}" class="{{ 'activo' if tipo == 'cobrar' }}">Por cobrar</a>
+  <a href="{{ url_for('cartera.lista', tipo='pagar') }}" class="{{ 'activo' if tipo == 'pagar' }}">Por pagar y gastos</a>
+</div>
+<div class="tarjeta">
+  <div class="tarjeta-cab">
+    <form class="buscador" method="get"><input type="hidden" name="tipo" value="{{ tipo }}">
+      <input type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre, factura, concepto o DO">
+      <select name="ver" style="width:auto">{% for k, v in [('pendientes', 'Con saldo'), ('vencidas', 'Vencidas'), ('pagadas', 'Pagadas'), ('todas', 'Todas')] %}<option value="{{ k }}" {{ 'selected' if k == ver }}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn" type="submit">Buscar</button></form>
+  </div>
+  {% if cuentas %}
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>{{ 'Cliente' if tipo == 'cobrar' else 'A quién' }}</th><th>Factura / concepto</th><th>Vence</th><th class="der">Valor</th><th class="der">Saldo</th><th>Estado</th></tr></thead>
+    <tbody>{% for c in cuentas %}
+      <tr><td><a class="principal-celda" href="{{ url_for('cartera.ver_cuenta', ident=c.id) }}">{{ c.tercero }}</a>
+          {% if c.do %}<div class="small muted">{{ c.do.numero }}</div>{% endif %}</td>
+        <td class="small">{{ c.numero or '—' }}<div class="muted">{{ c.concepto or c.categoria }}</div></td>
+        <td class="small">{{ c.vence|fecha }}{% if c.dias_mora %}<div class="txt-error">{{ c.dias_mora }} día{{ 's' if c.dias_mora != 1 }} de mora</div>{% endif %}</td>
+        <td class="der num">{{ c.valor|moneda(c.moneda) }}</td><td class="der num"><strong>{{ c.saldo|moneda(c.moneda) }}</strong></td>
+        <td><span class="badge {{ colores[c.estado] }}">{{ nombres[c.estado] }}</span></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<div class="vacio">No hay registros{% if q %} para «{{ q }}»{% endif %}.</div>{% endif %}
+</div>
+{% if terceros|length > 1 %}
+<div class="tarjeta"><div class="tarjeta-cab"><h2>Saldo por {{ 'cliente' if tipo == 'cobrar' else 'proveedor o gasto' }}</h2></div>
+  <ul class="lista-simple">{% for nombre, saldos in terceros %}
+    <li><span>{{ nombre }}</span><strong class="num">{% for m, v in saldos.items() %}{{ v|moneda(m) }}{{ ' · ' if not loop.last }}{% endfor %}</strong></li>
+  {% endfor %}</ul></div>
+{% endif %}
+{% endblock %}

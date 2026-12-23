@@ -84,6 +84,16 @@ def excel():
             g.embarcador, g.consignatario, g.estado] for g in DocumentoTransporte.query.order_by(DocumentoTransporte.id)])
     _hoja(libro, "Correos enviados", ["Fecha", "Para", "Asunto", "Tipo"],
           [[c.enviado_en, c.para, c.asunto, c.tipo] for c in Correo.query.filter_by(estado="enviado").order_by(Correo.id)])
+    from ..models import CuentaCartera
+
+    cuentas = CuentaCartera.query.order_by(CuentaCartera.id).all()
+    _hoja(libro, "Cartera y gastos", ["Tipo", "A quién", "Factura", "Categoría", "Concepto", "DO", "Fecha", "Vence",
+                                      "Moneda", "Valor", "Abonado", "Saldo", "Estado"],
+          [["Por cobrar" if c.tipo == "cobrar" else "Por pagar", c.tercero, c.numero, c.categoria, c.concepto,
+            c.do.numero if c.do else "", c.fecha, c.vence, c.moneda, c.valor, c.abonado, c.saldo, c.estado]
+           for c in cuentas])
+    _hoja(libro, "Abonos", ["A quién", "Factura", "Fecha", "Valor", "Moneda", "Nota"],
+          [[c.tercero, c.numero, a.fecha, a.valor, c.moneda, a.nota] for c in cuentas for a in c.abonos])
     salida = io.BytesIO()
     libro.save(salida)
     return f"Copia {Empresa.actual().nombre} {datetime.now():%Y-%m-%d}.xlsx", salida.getvalue()

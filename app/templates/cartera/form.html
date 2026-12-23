@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% set cobrar = c.tipo == 'cobrar' %}
+{% set titulo = ('Editar' if c.id else 'Nueva') ~ (' factura por cobrar' if cobrar else ' cuenta por pagar o gasto') %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div>
+  <div class="migas"><a href="{{ url_for('cartera.lista', tipo=c.tipo) }}">Cartera y gastos</a></div>
+  <h1>{{ titulo }}</h1>
+</div></div>
+<form method="post" class="tarjeta" style="max-width:920px">
+  {{ csrf() }}<input type="hidden" name="tipo" value="{{ c.tipo }}">
+  <div class="seccion-form"><div class="form-grid">
+    <div class="c-6"><label>{{ 'Cliente' if cobrar else 'Proveedor' }} <span class="opc">(del Directorio)</span></label>
+      <select name="tercero_id" id="tercero-sel"><option value="">— escribir el nombre —</option>
+        {% if cobrar %}{% for x in clientes %}<option value="c{{ x.id }}" {{ 'selected' if x.id == c.cliente_id }}>{{ x.razon_social }}</option>{% endfor %}
+        {% else %}{% for x in proveedores %}<option value="p{{ x.id }}" {{ 'selected' if x.id == c.proveedor_id }}>{{ x.nombre }}</option>{% endfor %}{% endif %}
+      </select></div>
+    <div class="c-6"><label>Nombre <span class="opc">(si no está en la lista)</span></label><input type="text" name="tercero" id="tercero-txt" value="{{ c.tercero or '' }}"></div>
+    <div class="c-4"><label>{{ 'N.º de factura de Siigo' if cobrar else 'N.º de factura o soporte' }}</label><input type="text" name="numero" value="{{ c.numero or '' }}"></div>
+    {% if not cobrar %}<div class="c-4"><label>Categoría</label><select name="categoria">{% for x in categorias %}<option {{ 'selected' if x == c.categoria }}>{{ x }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="c-4"><label>DO <span class="opc">(opcional)</span></label><select name="do_id"><option value="">Sin DO</option>
+      {% for o in operaciones %}<option value="{{ o.id }}" {{ 'selected' if o.id == c.do_id }}>{{ o.numero }} · {{ o.cliente.razon_social }}</option>{% endfor %}</select></div>
+    <div class="c-12"><label>Concepto</label><input type="text" name="concepto" value="{{ c.concepto or '' }}"></div>
+    <div class="c-3"><label>Fecha</label><input type="date" name="fecha" value="{{ c.fecha.isoformat() if c.fecha }}"></div>
+    <div class="c-3"><label>Vence</label><input type="date" name="vence" value="{{ c.vence.isoformat() if c.vence }}"></div>
+    <div class="c-2"><label>Moneda</label><select name="moneda">{% for m in ['COP', 'USD', 'EUR'] %}<option {{ 'selected' if m == c.moneda }}>{{ m }}</option>{% endfor %}</select></div>
+    <div class="c-4"><label>Valor total</label><input type="text" name="valor" value="{{ c.valor|crudo if c.valor }}" inputmode="decimal" required></div>
+    {% if not c.id %}<div class="c-12"><label class="check"><input type="checkbox" name="ya_pagada" value="1"> {{ 'Ya me la pagaron' if cobrar else 'Ya está pagado' }}</label></div>{% endif %}
+  </div></div>
+  <div class="pie-form"><a class="btn" href="{{ url_for('cartera.ver_cuenta', ident=c.id) if c.id else url_for('cartera.lista', tipo=c.tipo) }}">Cancelar</a>
+    <button class="btn btn-primario" type="submit">Guardar</button></div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+const sel = document.getElementById('tercero-sel'), txt = document.getElementById('tercero-txt');
+const atar = () => { txt.disabled = !!sel.value; if (sel.value) txt.value = sel.selectedOptions[0].textContent; };
+sel.addEventListener('change', () => { if (!sel.value) txt.value = ''; atar(); }); atar();
+</script>
+{% endblock %}

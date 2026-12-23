@@ -1084,3 +1084,52 @@ def test_tributos_sumados_al_total(cliente_http):
         assert cot.total_servicios == 850_000  # informes y rentabilidad solo cuentan lo de AMG
         cid_cot = cot.id
     assert "Tributos aduaneros (DIAN) estimados" in c.get(f"/cotizaciones/{cid_cot}").get_data(as_text=True)
+
+
+def test_cartera_y_gastos(cliente_http):
+    from datetime import timedelta
+
+    from app.models import CuentaCartera
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Tutto Mare")
+        db.session.add(cli)
+        db.session.commit()
+        cid = cli.id
+    hace = (date.today() - timedelta(days=40)).isoformat()
+    vence = (date.today() - timedelta(days=10)).isoformat()
+    factura = {"tipo": "cobrar", "tercero_id": f"c{cid}", "numero": "FV-100", "fecha": hace, "vence": vence,
+               "moneda": "COP", "valor": "1.500.000"}
+    assert "Registrado." in post(c, "/cartera/nueva", factura).get_data(as_text=True)
+    assert "ya está registrada" in post(c, "/cartera/nueva", factura).get_data(as_text=True)
+    post(c, "/cartera/nueva?tipo=pagar", {"tipo": "pagar", "tercero": "Arrendador", "categoria": "Arriendo",
+                                          "valor": "2.000.000", "moneda": "COP", "ya_pagada": "1"})
+    with c.app.app_context():
+        cobrar = CuentaCartera.query.filter_by(tipo="cobrar").one()
+        assert cobrar.tercero == "Tutto Mare" and cobrar.saldo == 1_500_000 and cobrar.dias_mora == 10
+        assert CuentaCartera.query.filter_by(tipo="pagar").one().estado == "pagada"
+        ident = cobrar.id
+    assert "Cobrar: Tutto Mare" in c.get("/").get_data(as_text=True)
+    url = f"/cartera/{ident}"
+    assert "mayor que el saldo" in post(c, url + "/abonos", {"valor": "9.000.000"}, desde=url).get_data(as_text=True)
+    post(c, url + "/abonos", {"valor": "500.000"}, desde=url)
+    with c.app.app_context():
+        assert db.session.get(CuentaCartera, ident).saldo == 1_000_000
+    assert "quedó pagada" in post(c, url + "/abonos", {"valor": "1.000.000"}, desde=url).get_data(as_text=True)
+    for ruta in ["/cartera/", "/cartera/?ver=pagadas", "/cartera/?tipo=pagar&ver=todas", url, url + "/editar"]:
+        assert c.get(ruta).status_code == 200, ruta
+    assert c.get("/configuracion/copia.xlsx").status_code == 200
+    # Sin permiso de finanzas no entra
+    post(c, "/usuarios/nuevo", {"nombre": "Laura", "email": "l@amg.test", "rol": "usuario", "activo": "1",
+                                "clave": "clave-laura"})
+    post(c, "/logout", {}, desde="/")
+    post(c, "/login", {"email": "l@amg.test", "clave": "clave-laura"})
+    assert c.get("/cartera/").status_code == 403
+    # Al borrar el cliente, la factura se conserva con su nombre
+    with c.app.app_context():
+        db.session.delete(db.session.get(Cliente, cid))
+        db.session.commit()
+        cuenta = db.session.get(CuentaCartera, ident)
+        assert cuenta.cliente_id is None and cuenta.tercero == "Tutto Mare"

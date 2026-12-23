@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icono, csrf with context %}
+{% block titulo %}{{ c.tercero }}{% endblock %}
+{% block contenido %}
+<div class="encabezado">
+  <div><div class="migas"><a href="{{ url_for('cartera.lista', tipo=c.tipo) }}">Cartera y gastos</a></div>
+    <h1>{{ c.tercero }}</h1>
+    <p>{{ 'Factura por cobrar' if c.tipo == 'cobrar' else 'Por pagar · ' ~ c.categoria }}{% if c.numero %} · {{ c.numero }}{% endif %}{% if c.do %} · <a href="{{ url_for('operaciones.ver', ident=c.do.id) }}">{{ c.do.numero }}</a>{% endif %}</p></div>
+  <a class="btn" href="{{ url_for('cartera.editar', ident=c.id) }}">{{ icono('editar') }} Editar</a>
+</div>
+<div class="kpis">
+  <div class="tarjeta kpi"><div class="etiqueta">Valor</div><div class="valor">{{ c.valor|moneda(c.moneda) }}</div><div class="detalle">{{ c.fecha|fecha }}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Abonado</div><div class="valor">{{ c.abonado|moneda(c.moneda) }}</div><div class="detalle">{{ c.abonos|length }} abono{{ 's' if c.abonos|length != 1 }}</div></div>
+  <div class="tarjeta kpi"><div class="etiqueta">Saldo</div><div class="valor">{{ c.saldo|moneda(c.moneda) }}</div>
+    <div class="detalle {{ 'txt-error' if c.dias_mora }}">{% if c.saldo <= 0 %}Pagada{% elif c.dias_mora %}Vencida hace {{ c.dias_mora }} día{{ 's' if c.dias_mora != 1 }}{% else %}Vence el {{ c.vence|fecha }}{% endif %}</div></div>
+</div>
+{% if c.concepto %}<div class="tarjeta"><div class="tarjeta-cuerpo">{{ c.concepto }}</div></div>{% endif %}
+<div class="tarjeta" style="max-width:920px">
+  <div class="tarjeta-cab"><h2>Abonos</h2></div>
+  {% if c.abonos %}
+  <ul class="lista-simple">{% for a in c.abonos %}
+    <li><div>{{ a.fecha|fecha }}{% if a.nota %}<div class="small muted">{{ a.nota }}</div>{% endif %}</div>
+      <div style="display:flex;gap:14px;align-items:center"><strong class="num">{{ a.valor|moneda(c.moneda) }}</strong>
+        <form class="en-linea" method="post" action="{{ url_for('cartera.quitar_abono', ident=c.id, abono_id=a.id) }}">{{ csrf() }}<button class="btn-link small" type="submit" data-confirmar="¿Quitar este abono?" style="color:var(--error)">Quitar</button></form></div></li>
+  {% endfor %}</ul>
+  {% endif %}
+  {% if c.saldo > 0 %}
+  <form method="post" action="{{ url_for('cartera.abonar', ident=c.id) }}" class="form-mov">{{ csrf() }}
+    <input type="date" name="fecha" value="{{ hoy().isoformat() }}">
+    <input type="text" name="valor" value="{{ c.saldo|crudo }}" inputmode="decimal" required style="width:160px">
+    <input type="text" name="nota" placeholder="Banco o referencia" style="flex:1;min-width:180px">
+    <button class="btn btn-primario" type="submit">{{ 'Registrar pago recibido' if c.tipo == 'cobrar' else 'Registrar pago' }}</button>
+  </form>
+  {% endif %}
+</div>
+<form method="post" action="{{ url_for('cartera.eliminar', ident=c.id) }}" style="margin-top:14px">{{ csrf() }}
+  <button class="btn btn-sm btn-peligro" type="submit" data-confirmar="¿Eliminar este registro y sus abonos?">Eliminar</button></form>
+{% endblock %}

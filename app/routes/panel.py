@@ -2,9 +2,12 @@ from datetime import date
 
 from flask import Blueprint, render_template
 
-from ..models import Anticipo, Correo, Cotizacion, Operacion
+from flask_login import current_user
+from ..filtros import moneda as fmt
+from ..models import CuentaCartera, Anticipo, Correo, Cotizacion, Operacion
 
 DIAS_SIN_RESPUESTA = 3  # cotización enviada sin respuesta
+DIAS_VENCE = 3  # facturas y gastos próximos a vencer
 DIAS_ETA = 3  # carga que llega pronto
 
 
@@ -36,6 +39,16 @@ def recordatorios(hoy):
             texto = "llega hoy" if dias == 0 else (f"llega en {_dias(dias)}" if dias > 0 else f"ETA vencida hace {_dias(-dias)}")
             avisos.append({"nivel": "info" if dias >= 0 else "alerta", "orden": 3, "texto": f"{o.numero} · {o.cliente.razon_social}",
                            "detalle": f"Carga {texto} ({o.eta:%d/%m})", "url": ("operaciones.ver", o.id), "accion": "Ver DO"})
+    if current_user.ve_finanzas:
+        for c in CuentaCartera.query.all():
+            if c.saldo <= 0 or not c.vence or (c.vence - hoy).days > DIAS_VENCE:
+                continue
+            dias = (c.vence - hoy).days
+            que = "Cobrar" if c.tipo == "cobrar" else "Pagar"
+            cuando = "vence hoy" if dias == 0 else (f"vence en {_dias(dias)}" if dias > 0 else f"vencida hace {_dias(-dias)}")
+            avisos.append({"nivel": "error" if dias < 0 else "alerta", "orden": 1 if dias < 0 else 2,
+                           "texto": f"{que}: {c.tercero}", "detalle": f"{fmt(c.saldo, c.moneda)} · {cuando}",
+                           "url": ("cartera.ver_cuenta", c.id), "accion": "Ver"})
     return sorted(avisos, key=lambda x: x["orden"])
 from ..services import cumpleanos
 

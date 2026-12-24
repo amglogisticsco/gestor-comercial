@@ -28,6 +28,7 @@
     <div class="acceso-pie">
       Plataforma interna de <strong>{{ emp.nombre }}</strong>{% if emp.nit %} · NIT {{ emp.nit }}{% endif %}<br>
       Acceso exclusivo para colaboradores autorizados.<br>
+      <a href="{{ url_for('auth.privacidad') }}">Política de privacidad</a><br>
       {% if emp.web %}<a href="{{ emp.web }}">{{ (emp.web or '')|replace('https://', '')|replace('http://', '')|trim('/') }}</a>{% endif %}
     </div>
   </div>

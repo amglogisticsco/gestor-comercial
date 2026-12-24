@@ -1317,3 +1317,8 @@ def test_google_drive(cliente_http, monkeypatch):
         assert Empresa.actual().drive_token == "permiso-secreto"
         _, contenido = respaldo.base_de_datos()
     assert b"permiso-secreto" not in contenido
+
+
+def test_privacidad_es_publica(cliente_http):
+    r = cliente_http.get("/privacidad")
+    assert r.status_code == 200 and "drive.file" in r.get_data(as_text=True)

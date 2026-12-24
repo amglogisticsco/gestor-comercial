@@ -12,7 +12,7 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 login_manager = LoginManager()
 
-ENDPOINTS_ABIERTOS = {"auth.login", "auth.setup", "static", "configuracion.logo"}
+ENDPOINTS_ABIERTOS = {"auth.login", "auth.setup", "auth.privacidad", "static", "configuracion.logo"}
 
 
 def create_app(config_extra=None):

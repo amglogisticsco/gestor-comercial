@@ -7,6 +7,11 @@ from ..models import Empresa, Usuario
 bp = Blueprint("auth", __name__)
 
 
+@bp.route("/privacidad")
+def privacidad():
+    return render_template("auth/privacidad.html", empresa=Empresa.actual())
+
+
 @bp.route("/setup", methods=["GET", "POST"])
 def setup():
     if Usuario.query.count() > 0:

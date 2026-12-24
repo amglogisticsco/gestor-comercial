@@ -1,0 +1,16 @@
+{% extends "auth/_acceso.html" %}
+{% block titulo %}Política de privacidad · {{ empresa.nombre }}{% endblock %}
+{% block contenido %}
+<h1>Política de privacidad</h1>
+<p class="acceso-aviso">AMG Gestor · plataforma interna de {{ empresa.nombre }}</p>
+<div style="font-size:13px;line-height:1.65;text-align:left">
+  <p>Esta aplicación es de uso exclusivo de los colaboradores autorizados de {{ empresa.nombre }}. Guarda los datos de clientes, proveedores, operaciones y documentos necesarios para prestar sus servicios de logística y aduanas.</p>
+  <h2 style="font-size:14px">Google Drive</h2>
+  <p>Si un administrador conecta una cuenta de Google, la aplicación usa el permiso <strong>drive.file</strong> para crear carpetas y subir los documentos que el usuario elige archivar. Solo puede ver y manejar los archivos que ella misma crea; no accede al resto del Drive.</p>
+  <p>El permiso de acceso se guarda en el servidor de la aplicación y se usa únicamente para esas subidas. La información recibida de Google no se vende, no se usa para publicidad ni se entrega a terceros.</p>
+  <p>El uso de la información recibida de las API de Google cumple la <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Política de datos de usuario de los servicios de API de Google</a>, incluidos los requisitos de uso limitado.</p>
+  <h2 style="font-size:14px">Tus opciones</h2>
+  <p>El permiso se puede retirar en cualquier momento desde Configuración (Desconectar) o en <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>. Para consultar, corregir o eliminar datos personales (Ley 1581 de 2012), {% if empresa.email %}escribe a <a href="mailto:{{ empresa.email }}">{{ empresa.email }}</a>{% else %}comunícate con {{ empresa.nombre }}{% endif %}.</p>
+</div>
+<p style="margin-bottom:0"><a href="{{ url_for('auth.login') }}">Volver al ingreso</a></p>
+{% endblock %}

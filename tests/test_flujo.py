@@ -1322,3 +1322,28 @@ def test_google_drive(cliente_http, monkeypatch):
 def test_privacidad_es_publica(cliente_http):
     r = cliente_http.get("/privacidad")
     assert r.status_code == 200 and "drive.file" in r.get_data(as_text=True)
+
+
+def test_aviso_de_tarifas_por_vencer(cliente_http):
+    from datetime import timedelta
+
+    from app.models import Servicio, Tarifa
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    hoy = date.today()
+    with c.app.app_context():
+        s = Servicio(codigo="FL-1", nombre="Flete aéreo")
+        db.session.add(s)
+        db.session.flush()
+        comun = dict(servicio_id=s.id, valor=10, proveedor="Avianca", origen="BOG", destino="MIA", activo=True)
+        db.session.add(Tarifa(codigo="TAR-1", vigencia_hasta=hoy + timedelta(days=5), **comun))
+        db.session.add(Tarifa(codigo="TAR-9", vigencia_hasta=hoy - timedelta(days=90), servicio_id=s.id, valor=1, activo=True))
+        db.session.commit()
+    panel = c.get("/").get_data(as_text=True)
+    assert "Tarifa TAR-1" in panel and "vence en 5 días" in panel and "TAR-9" not in panel
+    assert "Vence en 5 d" in c.get("/tarifas/?estado=por_vencer").get_data(as_text=True)
+    with c.app.app_context():  # la renovación apaga el aviso
+        db.session.add(Tarifa(codigo="TAR-2", vigencia_hasta=hoy + timedelta(days=90), **comun))
+        db.session.commit()
+    assert "Tarifa TAR-1" not in c.get("/").get_data(as_text=True)

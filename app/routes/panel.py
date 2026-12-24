@@ -5,11 +5,12 @@ from flask import Blueprint, render_template
 from flask import current_app
 from flask_login import current_user
 from ..filtros import moneda as fmt
-from ..models import CuentaCartera, DocumentoCliente, documentos_vigentes, espacio_usado, Anticipo, Correo, Cotizacion, Operacion
+from ..models import CuentaCartera, DocumentoCliente, documentos_vigentes, tarifas_por_renovar, espacio_usado, Anticipo, Correo, Cotizacion, Operacion
 
 DIAS_SIN_RESPUESTA = 3  # cotización enviada sin respuesta
 DIAS_VENCE = 3  # facturas y gastos próximos a vencer
 AVISO_DISCO = 70  # % de disco usado a partir del cual se avisa
+MAX_TARIFAS = 5  # el resto se resume en una línea
 DIAS_ETA = 3  # carga que llega pronto
 
 
@@ -58,6 +59,18 @@ def recordatorios(hoy):
         avisos.append({"nivel": "error" if d.dias < 0 else "alerta", "orden": 2,
                        "texto": f"{d.categoria} · {d.cliente.razon_social}", "detalle": f"El documento {cuando}",
                        "url": ("clientes.ver", d.cliente_id), "accion": "Renovar"})
+    tarifas = tarifas_por_renovar()
+    for t in tarifas[:MAX_TARIFAS]:
+        d = t.dias_para_vencer
+        cuando = "vence hoy" if d == 0 else (f"vence en {_dias(d)}" if d > 0 else f"venció hace {_dias(-d)}")
+        detalle = " · ".join(x for x in (t.ruta, t.proveedor_nombre) if x)
+        avisos.append({"nivel": "error" if d < 0 else "alerta", "orden": 2,
+                       "texto": f"Tarifa {t.codigo} · {t.servicio.nombre}",
+                       "detalle": f"{detalle} — {cuando}" if detalle else f"La tarifa {cuando}",
+                       "url": ("tarifas.editar", t.id), "accion": "Actualizar"})
+    if len(tarifas) > MAX_TARIFAS:
+        avisos.append({"nivel": "alerta", "orden": 2, "texto": f"Hay {len(tarifas) - MAX_TARIFAS} tarifas más por renovar",
+                       "detalle": "Revisa la pestaña «Por vencer»", "url": ("tarifas.lista", None), "accion": "Ver tarifas"})
     if current_user.es_admin:
         total = current_app.config["DISCO_GB"] * 1024 ** 3
         pct = round(espacio_usado() / total * 100) if total else 0

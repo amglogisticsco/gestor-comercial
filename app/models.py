@@ -308,6 +308,26 @@ def tipo_proveedor_sugerido(servicio):
     return "Otro"
 
 
+DIAS_AVISO_TARIFA = 15  # se avisa cuando faltan estos días (o menos)
+DIAS_TARIFA_VENCIDA = 30  # una vencida sigue avisando este tiempo
+
+
+def tarifas_por_renovar():
+    """Tarifas que vencen pronto o acaban de vencer y aún no tienen reemplazo (misma ruta y proveedor)."""
+    def llave(t):
+        texto = lambda v: (v or "").strip().lower()
+        return (t.servicio_id, t.cliente_id, t.proceso or "", texto(t.origen), texto(t.destino), texto(t.proveedor_nombre))
+
+    hasta = lambda t: t.vigencia_hasta or date.max
+    mejor = {}
+    for t in Tarifa.query.filter_by(activo=True):
+        if t.valor and (llave(t) not in mejor or hasta(t) > hasta(mejor[llave(t)])):
+            mejor[llave(t)] = t
+    return sorted((t for t in mejor.values()
+                   if t.dias_para_vencer is not None and -DIAS_TARIFA_VENCIDA <= t.dias_para_vencer <= DIAS_AVISO_TARIFA),
+                  key=lambda t: (t.vigencia_hasta, t.id))
+
+
 class Tarifa(db.Model):
     """Tarifa por servicio, ruta y proveedor, con vigencia (hoja "Tarifas" del Excel)."""
     id = db.Column(db.Integer, primary_key=True)
@@ -348,6 +368,14 @@ class Tarifa(db.Model):
         if self.proceso:
             partes.append(self.proceso)
         return " · ".join(partes)
+
+    @property
+    def dias_para_vencer(self):
+        return (self.vigencia_hasta - date.today()).days if self.vigencia_hasta else None
+
+    @property
+    def por_vencer(self):
+        return self.estado == "vigente" and self.dias_para_vencer is not None and self.dias_para_vencer <= DIAS_AVISO_TARIFA
 
     @property
     def estado(self):

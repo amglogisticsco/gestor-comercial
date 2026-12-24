@@ -10,6 +10,7 @@
 <div class="pestanas">
   <a href="{{ url_for('tarifas.lista', q=q) }}" class="{{ 'activo' if not estado }}">Todas</a>
   {% for k, v in estados.items() if conteo[k] %}<a href="{{ url_for('tarifas.lista', estado=k, q=q) }}" class="{{ 'activo' if estado == k }}">{{ v }} <span class="small muted">{{ conteo[k] }}</span></a>{% endfor %}
+  {% if por_vencer %}<a href="{{ url_for('tarifas.lista', estado='por_vencer', q=q) }}" class="{{ 'activo' if estado == 'por_vencer' }}">Por vencer <span class="small muted">{{ por_vencer }}</span></a>{% endif %}
 </div>
 <div class="tarjeta">
   <div class="tarjeta-cab">
@@ -29,7 +30,7 @@
         <td class="small">{% if t.proveedor_ref %}<a href="{{ url_for('directorio.ver', ident=t.proveedor_ref.id) }}">{{ t.proveedor_ref.nombre }}</a><div class="muted">{{ t.proveedor_ref.tipo }}</div>{% else %}{{ t.proveedor or '—' }}{% endif %}</td>
         <td class="der num">{{ t.valor|moneda(t.moneda) if t.valor else '—' }}</td>
         <td class="small">{% if t.vigencia_hasta %}hasta {{ t.vigencia_hasta|fecha }}{% elif t.vigencia_desde %}desde {{ t.vigencia_desde|fecha }}{% else %}—{% endif %}</td>
-        <td><span class="badge {{ clases[t.estado] }}">{{ estados[t.estado] }}</span></td>
+        <td>{% if t.por_vencer %}<span class="badge b-pendiente">{{ 'Vence hoy' if t.dias_para_vencer == 0 else 'Vence en %d d' % t.dias_para_vencer }}</span>{% else %}<span class="badge {{ clases[t.estado] }}">{{ estados[t.estado] }}</span>{% endif %}</td>
         <td class="der"><button class="btn btn-sm" type="button" onclick="abrirActualizar({{ t.id }})">Actualizar</button></td>
       </tr>
       <tr class="fila-actualizar" id="act-{{ t.id }}" hidden><td colspan="8" style="background:var(--acento-suave, #FDF2F2)">

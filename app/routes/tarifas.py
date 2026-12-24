@@ -24,10 +24,13 @@ def lista():
                                        Tarifa.cliente.has(Cliente.razon_social.ilike(patron))))
     tarifas = consulta.order_by(Tarifa.codigo).all()
     conteo = {k: sum(1 for t in tarifas if t.estado == k) for k in ESTADOS_TARIFA}
-    if estado:
+    por_vencer = sum(1 for t in tarifas if t.por_vencer)
+    if estado == "por_vencer":
+        tarifas = sorted((t for t in tarifas if t.por_vencer), key=lambda t: t.vigencia_hasta)
+    elif estado:
         tarifas = [t for t in tarifas if t.estado == estado]
     return render_template("tarifas/lista.html", tarifas=tarifas, q=q, estado=estado, estados=ESTADOS_TARIFA,
-                           conteo=conteo)
+                           conteo=conteo, por_vencer=por_vencer)
 
 
 @bp.route("/nueva", methods=["GET", "POST"])

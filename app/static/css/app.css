@@ -39,7 +39,16 @@ h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacin
 .app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
 .sidebar {
   background: var(--marca); color: #C9D5E4; padding: 20px 14px; position: sticky; top: 0; height: 100vh;
-  display: flex; flex-direction: column; gap: 4px;
+  display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
+}
+.sidebar > * { flex-shrink: 0; }
+/* Pantallas de poca altura: menú compacto para que «Cerrar sesión» quede a la vista */
+@media (max-height: 920px) and (min-width: 901px) {
+  .sidebar { padding: 12px 14px; gap: 2px; }
+  .sidebar .marca { padding-bottom: 10px; }
+  .sidebar .nav a { padding: 5px 12px; }
+  .sidebar .nav-sep { margin: 6px 8px; }
+  .sidebar .sidebar-pie { padding-top: 8px; }
 }
 .marca { display: flex; align-items: center; gap: 10px; padding: 4px 10px 22px; color: #fff; }
 .marca img { max-height: 40px; max-width: 120px; background: #fff; border-radius: 6px; padding: 4px 6px; }

@@ -27,6 +27,12 @@ def pdf_estado_cuenta(estado):
     return generar("pdf/estado_cuenta.html", e=estado)
 
 
+def pdf_informe_do(informe):
+    from .informe_do import ETIQUETAS
+
+    return generar("pdf/informe_do.html", i=informe, etiquetas=ETIQUETAS)
+
+
 def pdf_guia(doc):
     """Para enviar por correo: guía aérea en una copia (Original 3) sin reverso; BL completo."""
     if doc.es_aereo:

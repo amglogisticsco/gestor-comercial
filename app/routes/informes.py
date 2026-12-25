@@ -2,12 +2,22 @@
 from collections import Counter, defaultdict
 from datetime import date
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, Response, render_template, request, send_file
 
 from ..models import Cotizacion, Operacion
+from ..services import informe_do
+from . import obtener
 from .usuarios import con_finanzas
 
 bp = Blueprint("informes", __name__, url_prefix="/informes")
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _del_anio(anio):
+    ops = [o for o in Operacion.query.all() if o.fecha_apertura and o.fecha_apertura.year == anio and o.estado != "anulado"]
+    return [informe_do.informe(o) for o in sorted(ops, key=lambda o: o.numero)]
+
 
 MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
@@ -72,9 +82,36 @@ def inicio():
                 rent_total[mon][k] += v[k]
 
     anios = sorted({c.fecha.year for c in Cotizacion.query.all()} | {hoy.year}, reverse=True)
-    return render_template("informes.html", anio=anio, anios=anios, meses=meses, top=top, por_tipo=por_tipo,
+    return render_template("informes.html", por_do=_del_anio(anio), anio=anio, anios=anios, meses=meses, top=top, por_tipo=por_tipo,
                            por_modalidad=por_modalidad, rent=rent, rent_total=dict(rent_total),
                            kpi={"cotizaciones": len(cots), "aceptadas": len(aceptadas), "decididas": len(decididas),
                                 "tasa": round(len(aceptadas) / len(decididas) * 100) if decididas else None,
                                 "usd": sum(c.total_servicios for c in aceptadas if c.moneda == "USD"),
                                 "cop": sum(c.total_servicios for c in aceptadas if c.moneda == "COP"), "do": len(ops)})
+
+
+@bp.route("/do.xlsx")
+@con_finanzas
+def resumen_excel():
+    anio = request.args.get("anio", type=int) or date.today().year
+    return send_file(informe_do.excel_resumen(_del_anio(anio)), mimetype=XLSX, as_attachment=True,
+                     download_name=f"Informe por DO {anio}.xlsx")
+
+
+@bp.route("/do/<int:ident>.pdf")
+@con_finanzas
+def do_pdf(ident):
+    from ..services.pdf import pdf_informe_do
+
+    do = obtener(Operacion, ident)
+    contenido = pdf_informe_do(informe_do.informe(do))
+    return Response(contenido, mimetype="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="Informe {do.numero}.pdf"'})
+
+
+@bp.route("/do/<int:ident>.xlsx")
+@con_finanzas
+def do_excel(ident):
+    do = obtener(Operacion, ident)
+    return send_file(informe_do.excel_do(informe_do.informe(do)), mimetype=XLSX, as_attachment=True,
+                     download_name=f"Informe {do.numero}.xlsx")

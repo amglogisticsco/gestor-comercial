@@ -254,7 +254,11 @@ def test_importar_excel_y_tarifas(cliente_http):
         assert Cliente.query.filter_by(razon_social="AMG LOGISTICS SAS").count() == 0  # la empresa no es cliente
         caribe = Cliente.query.filter_by(codigo="CLI-0003").one()
         assert caribe.es_exterior
-        assert {t.codigo: t.estado for t in Tarifa.query} == {"TAR-0001": "vigente", "TAR-0002": "vencida"}
+        # El Excel de prueba tiene fechas fijas: el estado esperado depende del día en que se corre
+        t1 = Tarifa.query.filter_by(codigo="TAR-0001").one()
+        vigente = not t1.vigencia_hasta or t1.vigencia_hasta >= date.today()
+        assert {t.codigo: t.estado for t in Tarifa.query} == {"TAR-0001": "vigente" if vigente else "vencida",
+                                                             "TAR-0002": "vencida"}
         cot = Cotizacion.query.filter_by(numero="COT-0007").one()
         assert cot.estado == "aprobada" and cot.total == 2699 and cot.iva_pct == 0
         assert numero_cotizacion() == "COT-0008"  # la numeración continúa
@@ -1347,3 +1351,46 @@ def test_aviso_de_tarifas_por_vencer(cliente_http):
         db.session.add(Tarifa(codigo="TAR-2", vigencia_hasta=hoy + timedelta(days=90), **comun))
         db.session.commit()
     assert "Tarifa TAR-1" not in c.get("/").get_data(as_text=True)
+
+
+def test_informe_por_do(cliente_http):
+    import io
+
+    import openpyxl
+
+    from app.models import AbonoCartera, AnticipoRecibido, CuentaCartera, MovimientoDO, Operacion
+    from app.services.informe_do import informe
+
+    c = cliente_http
+    post(c, "/setup", {"empresa": "AMG", "nombre": "David", "email": "admin@amg.test", "clave": "clave-segura"})
+    with c.app.app_context():
+        cli = Cliente(razon_social="Liurisa")
+        db.session.add(cli)
+        db.session.flush()
+        do = Operacion(numero="DO-2026-0001", cliente=cli)
+        db.session.add(do)
+        db.session.flush()
+        db.session.add_all([
+            MovimientoDO(do=do, tipo="ingreso", concepto="Flete", moneda="USD", valor=1000),
+            MovimientoDO(do=do, tipo="costo", concepto="Transporte", moneda="COP", valor=500000, factura="F-1"),
+            MovimientoDO(do=do, tipo="costo", concepto="=Bodega", moneda="COP", valor=100000, liquidado=True),
+            CuentaCartera(tipo="pagar", numero="F-1", do_id=do.id, moneda="COP", valor=500000,
+                          abonos=[AbonoCartera(valor=200000)]),
+            CuentaCartera(tipo="cobrar", numero="AMG-1", do_id=do.id, cliente_id=cli.id, moneda="USD", valor=1000,
+                          abonos=[AbonoCartera(valor=400)]),
+            AnticipoRecibido(cliente_id=cli.id, do_id=do.id, moneda="USD", valor=150),
+        ])
+        db.session.commit()
+        did = do.id
+        t = informe(do)["totales"]
+        assert t["gastos"] == {"COP": 600000}  # el gasto en los dos lados se cuenta una vez
+        assert t["por_pagar"] == {"COP": 300000} and t["por_cobrar"] == {"USD": 600} and t["a_favor"] == {"USD": 150}
+        assert t["ingresos"] == {"USD": 1000}
+    assert c.get(f"/informes/do/{did}.pdf").data.startswith(b"%PDF")
+    libro = openpyxl.load_workbook(io.BytesIO(c.get(f"/informes/do/{did}.xlsx").data))
+    assert libro.sheetnames == ["Resumen", "Cotizado", "Gastos", "Por cobrar", "A favor del cliente"]
+    assert libro["Gastos"]["B3"].data_type == "s"
+    assert c.get("/informes/do.xlsx?anio=2026").status_code == 200
+    pagina = c.get("/informes/?anio=2026").get_data(as_text=True)
+    assert "Informe por DO" in pagina and "DO-2026-0001" in pagina
+    assert "Informe PDF" in c.get(f"/do/{did}").get_data(as_text=True)

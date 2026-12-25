@@ -1,0 +1,55 @@
+{% extends "pdf/_base.html" %}
+{% block documento %}
+  <div class="tipo">Informe del DO</div>
+  <div class="sub">Uso interno · {{ hoy()|fecha_larga }}</div>
+  <div class="numero">{{ i.do.numero }}</div>
+{% endblock %}
+{% macro montos(d) %}{% for m, v in d.items() %}{{ v|moneda(m) }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}{% endmacro %}
+{% macro tabla(filas, vacio) %}
+{% if filas %}
+<table class="items" style="margin-top:0">
+  <thead><tr><th>Fecha</th><th>Concepto</th><th>Tercero</th><th>Factura</th><th class="der">Valor</th><th class="der">Saldo pendiente</th></tr></thead>
+  <tbody>{% for x in filas %}
+    <tr><td class="num">{{ x.fecha|fecha }}</td><td>{{ x.concepto }}</td><td>{{ x.tercero or '—' }}</td><td>{{ x.factura or '—' }}</td>
+      <td class="der num">{{ x.valor|moneda(x.moneda) }}</td><td class="der num">{% if x.saldo > 0 %}<strong>{{ x.saldo|moneda(x.moneda) }}</strong>{% else %}—{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p>{{ vacio }}</p>{% endif %}
+{% endmacro %}
+{% block cuerpo %}
+<table class="ficha">
+  <tr><td class="k">Cliente</td><td class="v">{{ i.do.cliente.razon_social }}</td><td class="k">Apertura</td><td class="v">{{ i.do.fecha_apertura|fecha }}</td></tr>
+  <tr><td class="k">Operación</td><td class="v">{{ i.do.tipo_operacion }} {{ i.do.modalidad }}</td><td class="k">Ruta</td><td class="v">{{ i.do.ruta or '—' }}</td></tr>
+</table>
+<div class="barra">Resumen</div>
+<table class="items" style="margin-top:0">
+  <thead><tr><th>Concepto</th><th class="der">Valor</th></tr></thead>
+  <tbody>
+    {% for clave, nombre in etiquetas %}{% if clave != 'a_favor' or i.totales[clave] %}<tr><td>{{ nombre }}</td><td class="der num">{{ montos(i.totales[clave]) }}</td></tr>{% endif %}{% endfor %}
+    {% if i.utilidad|length == 1 %}<tr><td><strong>Utilidad</strong></td><td class="der num"><strong>{{ montos(i.utilidad) }}</strong></td></tr>
+    {% elif i.utilidad_cop is not none %}<tr><td><strong>Utilidad en pesos</strong> (TRM {{ i.do.trm_utilidad|numero }})</td><td class="der num"><strong>{{ i.utilidad_cop|moneda('COP') }}</strong></td></tr>
+    {% elif i.utilidad %}<tr><td><strong>Utilidad</strong></td><td class="der">Falta la TRM del banco (DO → Rentabilidad)</td></tr>{% endif %}
+  </tbody>
+</table>
+{% if i.cot %}
+<div class="barra">Lo cotizado · {{ i.cot.numero }}</div>
+<table class="items" style="margin-top:0">
+  <thead><tr><th>Concepto</th><th class="der">Valor</th></tr></thead>
+  <tbody>{% for x in i.cot.items %}<tr><td>{{ x.descripcion }}</td><td class="der num">{{ x.total|moneda(i.cot.moneda) }}</td></tr>{% endfor %}
+    {% if i.cot.iva %}<tr><td>IVA</td><td class="der num">{{ i.cot.iva|moneda(i.cot.moneda) }}</td></tr>{% endif %}
+    <tr><td><strong>Total servicios</strong></td><td class="der num"><strong>{{ i.cot.total_servicios|moneda(i.cot.moneda) }}</strong></td></tr>
+  </tbody>
+</table>
+{% endif %}
+<div class="barra">Gastos</div>
+{{ tabla(i.gastos, 'No hay gastos registrados en este DO.') }}
+<div class="barra">Saldos por cobrar</div>
+{{ tabla(i.por_cobrar, 'No hay saldos por cobrar.') }}
+{% if i.anticipos %}
+<div class="barra">A favor del cliente (anticipos sin aplicar)</div>
+<table class="items" style="margin-top:0">
+  <thead><tr><th>Fecha</th><th>Detalle</th><th class="der">Recibido</th><th class="der">Disponible</th></tr></thead>
+  <tbody>{% for a in i.anticipos %}<tr><td class="num">{{ a.fecha|fecha }}</td><td>{{ a.nota or '—' }}</td><td class="der num">{{ a.valor|moneda(a.moneda) }}</td><td class="der num">{{ a.disponible|moneda(a.moneda) }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% endblock %}

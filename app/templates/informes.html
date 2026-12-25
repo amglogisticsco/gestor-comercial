@@ -58,6 +58,22 @@
   {% else %}<div class="vacio">Sin cotizaciones en {{ anio }}.</div>{% endif %}
 </div>
 
+{% macro montos(d) %}{% for m, v in d.items() %}<div>{{ v|moneda(m) }}</div>{% else %}—{% endfor %}{% endmacro %}
+<div class="tarjeta" id="por-do"><div class="tarjeta-cab"><h2>Informe por DO</h2>
+    {% if por_do %}<a class="btn btn-sm" href="{{ url_for('informes.resumen_excel', anio=anio) }}">{{ icono('descargar') }} Todos en Excel</a>{% endif %}</div>
+  {% if por_do %}
+  <div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>DO / cliente</th><th class="der">Cotizado</th><th class="der">Gastos</th><th class="der">Por cobrar</th><th class="der">Por pagar</th><th class="der">Descargar</th></tr></thead>
+    <tbody>{% for i in por_do %}
+      <tr><td><a class="principal-celda" href="{{ url_for('operaciones.ver', ident=i.do.id) }}">{{ i.do.numero }}</a><div class="small muted">{{ i.do.cliente.razon_social }}</div></td>
+        <td class="der num">{{ montos(i.totales.cotizado) }}</td><td class="der num">{{ montos(i.totales.gastos) }}</td>
+        <td class="der num">{{ montos(i.totales.por_cobrar) }}</td><td class="der num">{{ montos(i.totales.por_pagar) }}</td>
+        <td class="der" style="white-space:nowrap"><a class="btn btn-sm" href="{{ url_for('informes.do_pdf', ident=i.do.id) }}" target="_blank">PDF</a>
+          <a class="btn btn-sm" href="{{ url_for('informes.do_excel', ident=i.do.id) }}">Excel</a></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}<div class="vacio">Sin DO en {{ anio }}.</div>{% endif %}
+</div>
+
 <div class="tarjeta"><div class="tarjeta-cab"><h2>Rentabilidad por mes</h2><span class="small muted">DO con ingresos y costos registrados, por mes de apertura</span></div>
   {% if rent %}
   <div class="tabla-envoltura"><table class="tabla">

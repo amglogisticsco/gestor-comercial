@@ -19,6 +19,8 @@
       {% else %}<div class="marca-ini">{{ emp.nombre[:1] }}</div>{% endif %}
       <div><div class="marca-nombre">{{ emp.nombre }}</div><div class="marca-sub">Gestor comercial</div></div>
     </div>
+    <button type="button" class="menu-boton" aria-label="Abrir menú" aria-expanded="false"
+            onclick="const a = this.closest('.sidebar').classList.toggle('abierto'); this.setAttribute('aria-expanded', a); this.setAttribute('aria-label', a ? 'Cerrar menú' : 'Abrir menú')"><span></span><span></span><span></span></button>
     {% set ep = request.endpoint or '' %}
     <nav class="nav">
       <a href="{{ url_for('panel.inicio') }}" class="{{ 'activo' if ep.startswith('panel') }}">{{ icono('panel') }} Panel</a>

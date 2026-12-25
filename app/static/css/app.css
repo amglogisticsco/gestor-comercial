@@ -50,6 +50,7 @@ h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacin
   .sidebar .nav-sep { margin: 6px 8px; }
   .sidebar .sidebar-pie { padding-top: 8px; }
 }
+.menu-boton { display: none; }
 .marca { display: flex; align-items: center; gap: 10px; padding: 4px 10px 22px; color: #fff; }
 .marca img { max-height: 40px; max-width: 120px; background: #fff; border-radius: 6px; padding: 4px 6px; }
 .marca-ini {
@@ -222,12 +223,23 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 }
 @media (max-width: 820px) {
   .app { grid-template-columns: 1fr; }
-  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; padding: 12px 16px; align-items: center; }
-  .marca { padding: 0 8px 0 0; }
-  .nav { display: flex; flex-wrap: wrap; gap: 2px; width: 100%; }
-  .nav a { padding: 7px 10px; }
-  .nav-sep, .marca-sub { display: none; }
-  .sidebar-pie { border: 0; padding: 0; margin: 0 0 0 auto; }
+  /* Celular: barra con ☰; el menú se despliega al tocarlo */
+  .app { align-content: start; grid-template-rows: auto 1fr; }
+  .sidebar { position: sticky; top: 0; z-index: 30; height: auto; max-height: 100vh; max-height: 100dvh; flex-direction: row; flex-wrap: wrap; padding: 10px 14px; align-items: center; gap: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+  .marca { padding: 0; flex: 1; min-width: 0; }
+  .marca-sub { display: none; }
+  .menu-boton { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; width: 44px; height: 40px; background: none; border: 1px solid rgba(255, 255, 255, .25); border-radius: 8px; cursor: pointer; }
+  .menu-boton span { display: block; width: 20px; height: 2px; border-radius: 2px; background: #fff; transition: transform .2s, opacity .2s; }
+  .sidebar.abierto .menu-boton span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .sidebar.abierto .menu-boton span:nth-child(2) { opacity: 0; }
+  .sidebar.abierto .menu-boton span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .sidebar .nav, .sidebar .sidebar-pie { display: none; }
+  .sidebar.abierto .nav { display: flex; flex-direction: column; width: 100%; margin-top: 10px; }
+  .sidebar.abierto .nav a { padding: 11px 12px; }
+  .sidebar.abierto .nav-sep { display: block; margin: 8px; }
+  .sidebar.abierto .sidebar-pie { display: block; width: 100%; margin: 10px 0 0; padding: 12px 12px 4px; }
+  .sidebar.abierto .sidebar-pie button { padding: 6px 0; }
+  .kpi .valor { font-size: 21px; }
   .principal { padding: 20px 16px 48px; }
   .form-grid > * { grid-column: span 12; }
   .buscador input { width: 100%; }

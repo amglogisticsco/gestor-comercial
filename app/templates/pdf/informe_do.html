@@ -26,6 +26,8 @@
   <thead><tr><th>Concepto</th><th class="der">Valor</th></tr></thead>
   <tbody>
     {% for clave, nombre in etiquetas %}{% if clave != 'a_favor' or i.totales[clave] %}<tr><td>{{ nombre }}</td><td class="der num">{{ montos(i.totales[clave]) }}</td></tr>{% endif %}{% endfor %}
+    {% for m, v in i.saldo_cliente.items() %}<tr><td><strong>{{ 'SALDO A FAVOR DEL CLIENTE (por devolver)' if v > 0 else 'SALDO QUE DEBE EL CLIENTE' }}</strong></td><td class="der num"><strong>{{ v|abs|moneda(m) }}</strong></td></tr>
+    {% else %}<tr><td><strong>Saldo con el cliente</strong></td><td class="der">Al día</td></tr>{% endfor %}
     {% if i.utilidad|length == 1 %}<tr><td><strong>Utilidad</strong></td><td class="der num"><strong>{{ montos(i.utilidad) }}</strong></td></tr>
     {% elif i.utilidad_cop is not none %}<tr><td><strong>Utilidad en pesos</strong> (TRM {{ i.do.trm_utilidad|numero }})</td><td class="der num"><strong>{{ i.utilidad_cop|moneda('COP') }}</strong></td></tr>
     {% elif i.utilidad %}<tr><td><strong>Utilidad</strong></td><td class="der">Falta la TRM del banco (DO → Rentabilidad)</td></tr>{% endif %}
@@ -45,11 +47,11 @@
 {{ tabla(i.gastos, 'No hay gastos registrados en este DO.') }}
 <div class="barra">Saldos por cobrar</div>
 {{ tabla(i.por_cobrar, 'No hay saldos por cobrar.') }}
+<div class="barra">Anticipos del cliente</div>
 {% if i.anticipos %}
-<div class="barra">A favor del cliente (anticipos sin aplicar)</div>
 <table class="items" style="margin-top:0">
-  <thead><tr><th>Fecha</th><th>Detalle</th><th class="der">Recibido</th><th class="der">Disponible</th></tr></thead>
-  <tbody>{% for a in i.anticipos %}<tr><td class="num">{{ a.fecha|fecha }}</td><td>{{ a.nota or '—' }}</td><td class="der num">{{ a.valor|moneda(a.moneda) }}</td><td class="der num">{{ a.disponible|moneda(a.moneda) }}</td></tr>{% endfor %}</tbody>
+  <thead><tr><th>Fecha</th><th>Detalle</th><th class="der">Recibido</th><th class="der">Aplicado</th><th class="der">Devuelto</th><th class="der">Sin usar</th></tr></thead>
+  <tbody>{% for a in i.anticipos %}<tr><td class="num">{{ a.fecha|fecha }}</td><td>{{ a.detalle or '—' }}</td><td class="der num">{{ a.recibido|moneda(a.moneda) }}</td><td class="der num">{{ a.aplicado|moneda(a.moneda) }}</td><td class="der num">{% if a.devuelto %}{{ a.devuelto|moneda(a.moneda) }}{% else %}—{% endif %}</td><td class="der num">{% if a.disponible > 0 %}<strong>{{ a.disponible|moneda(a.moneda) }}</strong>{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
 </table>
-{% endif %}
+{% else %}<p>No hay anticipos registrados en este DO.</p>{% endif %}
 {% endblock %}

@@ -1385,10 +1385,20 @@ def test_informe_por_do(cliente_http):
         t = informe(do)["totales"]
         assert t["gastos"] == {"COP": 600000}  # el gasto en los dos lados se cuenta una vez
         assert t["por_pagar"] == {"COP": 300000} and t["por_cobrar"] == {"USD": 600} and t["a_favor"] == {"USD": 150}
-        assert t["ingresos"] == {"USD": 1000}
+        assert t["ingresos"] == {"USD": 1000} and t["anticipo"] == {"USD": 150}
+        assert informe(do)["saldo_cliente"] == {"USD": -450}  # debe 600 y tiene 150 sin usar
+        # Un anticipo de otro DO aplicado a esta factura cuenta solo por lo usado aquí
+        factura = CuentaCartera.query.filter_by(numero="AMG-1").one()
+        otro = AnticipoRecibido(cliente_id=cli.id, moneda="USD", valor=1000)
+        db.session.add(otro)
+        db.session.flush()
+        factura.abonos.append(AbonoCartera(valor=600, anticipo_id=otro.id))
+        db.session.commit()
+        inf = informe(do)
+        assert inf["totales"]["anticipo"] == {"USD": 750} and inf["saldo_cliente"] == {"USD": 150}
     assert c.get(f"/informes/do/{did}.pdf").data.startswith(b"%PDF")
     libro = openpyxl.load_workbook(io.BytesIO(c.get(f"/informes/do/{did}.xlsx").data))
-    assert libro.sheetnames == ["Resumen", "Cotizado", "Gastos", "Por cobrar", "A favor del cliente"]
+    assert libro.sheetnames == ["Resumen", "Cotizado", "Gastos", "Por cobrar", "Anticipos"]
     assert libro["Gastos"]["B3"].data_type == "s"
     assert c.get("/informes/do.xlsx?anio=2026").status_code == 200
     pagina = c.get("/informes/?anio=2026").get_data(as_text=True)

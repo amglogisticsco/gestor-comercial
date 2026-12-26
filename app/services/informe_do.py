@@ -36,6 +36,24 @@ def _emparejar(costos, pagos):
     return pareja
 
 
+def _anticipos(do, facturas):
+    """Anticipos del DO y los que se aplicaron a sus facturas (de estos, solo la parte usada aquí)."""
+    usados = defaultdict(float)
+    for c in facturas:
+        for abono in c.abonos:
+            if abono.anticipo_id:
+                usados[abono.anticipo_id] += abono.valor or 0
+    filas = []
+    for a in AnticipoRecibido.query.order_by(AnticipoRecibido.fecha, AnticipoRecibido.id):
+        propio = a.do_id == do.id
+        if not propio and a.id not in usados:
+            continue
+        filas.append({"fecha": a.fecha, "detalle": a.nota, "moneda": a.moneda or "COP",
+                      "recibido": a.valor if propio else usados[a.id], "aplicado": a.aplicado if propio else usados[a.id],
+                      "devuelto": (a.devuelto or 0) if propio else 0, "disponible": a.disponible if propio else 0})
+    return filas
+
+
 def informe(do):
     cuentas = CuentaCartera.query.filter_by(do_id=do.id).order_by(CuentaCartera.fecha, CuentaCartera.id).all()
     cobrar = [c for c in cuentas if c.tipo == "cobrar"]
@@ -64,30 +82,33 @@ def informe(do):
     else:
         por_cobrar = [fila(m.fecha, m.concepto, m.tercero, m.factura, m.moneda, m.valor, m.valor)
                       for m in ingresos if not m.liquidado]
-    anticipos = [a for a in AnticipoRecibido.query.filter_by(do_id=do.id).order_by(AnticipoRecibido.fecha)
-                 if a.disponible > 0]
+    anticipos = _anticipos(do, cobrar)
 
     cot = do.cotizacion
     facturado = ingresos or cobrar
     totales = {
         "cotizado": {cot.moneda or "COP": cot.total_servicios} if cot and cot.total_servicios else {},
+        "anticipo": _sumar((a["moneda"], a["recibido"]) for a in anticipos),
         "ingresos": _sumar((x.moneda, x.valor) for x in facturado),
         "gastos": _sumar((g["moneda"], g["valor"]) for g in gastos),
         "por_cobrar": _sumar((x["moneda"], x["saldo"]) for x in por_cobrar),
         "por_pagar": _sumar((g["moneda"], g["saldo"]) for g in gastos),
-        "a_favor": _sumar((a.moneda, a.disponible) for a in anticipos),
+        "a_favor": _sumar((a["moneda"], a["disponible"]) for a in anticipos),
     }
+    # Positivo: a favor del cliente (hay que devolverle). Negativo: el cliente debe.
+    saldo_cliente = _sumar([(m, v) for m, v in totales["a_favor"].items()]
+                           + [(m, -v) for m, v in totales["por_cobrar"].items()])
     monedas = sorted(set(totales["ingresos"]) | set(totales["gastos"]))
     utilidad = {m: round(totales["ingresos"].get(m, 0) - totales["gastos"].get(m, 0), 2) for m in monedas}
     utilidad_cop = None
     if do.trm_utilidad and set(monedas) - {"COP"} and set(monedas) <= {"COP", "USD"}:
         utilidad_cop = round(sum(v if m == "COP" else v * do.trm_utilidad for m, v in utilidad.items()))
     return {"do": do, "cot": cot, "gastos": gastos, "por_cobrar": por_cobrar, "anticipos": anticipos,
-            "totales": totales, "utilidad": utilidad, "utilidad_cop": utilidad_cop}
+            "totales": totales, "saldo_cliente": saldo_cliente, "utilidad": utilidad, "utilidad_cop": utilidad_cop}
 
 
-ETIQUETAS = [("cotizado", "Cotizado (servicios)"), ("ingresos", "Facturado / ingresos"), ("gastos", "Gastos"),
-             ("por_cobrar", "Por cobrar"), ("por_pagar", "Por pagar"), ("a_favor", "A favor del cliente")]
+ETIQUETAS = [("cotizado", "Cotizado (servicios)"), ("anticipo", "Anticipo recibido"), ("ingresos", "Facturado / ingresos"), ("gastos", "Gastos"),
+             ("por_cobrar", "Por cobrar"), ("por_pagar", "Por pagar"), ("a_favor", "Anticipo sin usar")]
 
 
 def _libro():
@@ -120,6 +141,8 @@ def excel_do(inf):
     do, t = inf["do"], inf["totales"]
     libro = _libro()
     resumen = [[nombre, m, float(v)] for clave, nombre in ETIQUETAS for m, v in t[clave].items()]
+    resumen += [["SALDO A FAVOR DEL CLIENTE" if v > 0 else "SALDO QUE DEBE EL CLIENTE", m, float(abs(v))]
+                for m, v in inf["saldo_cliente"].items()]
     if len(inf["utilidad"]) == 1:
         resumen += [["Utilidad", m, float(v)] for m, v in inf["utilidad"].items()]
     elif inf["utilidad_cop"] is not None:
@@ -136,9 +159,9 @@ def excel_do(inf):
                             float(x["saldo"])] for x in lista]
     _hoja(libro, "Gastos", columnas, filas(inf["gastos"]))
     _hoja(libro, "Por cobrar", columnas, filas(inf["por_cobrar"]))
-    if inf["anticipos"]:
-        _hoja(libro, "A favor del cliente", ["Fecha", "Detalle", "Moneda", "Recibido", "Disponible"],
-              [[a.fecha, a.nota, a.moneda, float(a.valor), float(a.disponible)] for a in inf["anticipos"]])
+    _hoja(libro, "Anticipos", ["Fecha", "Detalle", "Moneda", "Recibido", "Aplicado a facturas", "Devuelto", "Sin usar"],
+          [[a["fecha"], a["detalle"], a["moneda"], float(a["recibido"]), float(a["aplicado"]), float(a["devuelto"]),
+            float(a["disponible"])] for a in inf["anticipos"]])
     return _guardar(libro)
 
 
@@ -154,7 +177,8 @@ def excel_resumen(informes):
             filas.append([do.numero, do.cliente.razon_social, do.fecha_apertura, m]
                          + [float(t[clave].get(m, 0)) for clave, _ in ETIQUETAS]
                          + [float(inf["utilidad"][m]) if len(inf["utilidad"]) == 1 and m in inf["utilidad"] else None,
-                            float(inf["utilidad_cop"]) if inf["utilidad_cop"] is not None and m == monedas[0] else None])
-    _hoja(libro, "Informe por DO", ["DO", "Cliente", "Apertura", "Moneda"] + [n for _, n in ETIQUETAS] + ["Utilidad", "Utilidad en pesos (con TRM)"],
+                            float(inf["utilidad_cop"]) if inf["utilidad_cop"] is not None and m == monedas[0] else None,
+                            float(inf["saldo_cliente"].get(m, 0))])
+    _hoja(libro, "Informe por DO", ["DO", "Cliente", "Apertura", "Moneda"] + [n for _, n in ETIQUETAS] + ["Utilidad", "Utilidad en pesos (con TRM)", "Saldo cliente (+ a favor, - debe)"],
           filas)
     return _guardar(libro)

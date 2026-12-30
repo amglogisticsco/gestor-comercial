@@ -14,3 +14,7 @@ def registrar(app):
         from .vistas import bp  # importa también el modelo, antes de db.create_all()
 
         app.register_blueprint(bp)
+        from .. import ENDPOINTS_ABIERTOS
+
+        # La pantalla sin señal no trae datos: se puede guardar en el celular. Los datos piden sesión.
+        ENDPOINTS_ABIERTOS.update({"gastos.rapido", "gastos.sw", "gastos.manifiesto", "gastos.icono"})

@@ -18,6 +18,7 @@
 </style>
 <div class="gv">
   <div class="encabezado"><div><h1>Gastos de viaje</h1><p>Cada gasto se suma a los costos del DO.</p></div></div>
+  <a class="btn btn-bloque" style="margin-bottom:14px" href="{{ url_for('gastos.rapido') }}">📶 Anotar sin internet</a>
   {% if not do %}<div class="tarjeta"><div class="vacio">Primero crea un DO.</div></div>{% else %}
   <div class="tarjeta"><div class="tarjeta-cuerpo">
     <form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('[type=submit]').disabled = true">{{ csrf() }}

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gastos de viaje</title>
+<link rel="manifest" href="{{ url_for('gastos.manifiesto') }}">
+<link rel="apple-touch-icon" href="{{ url_for('gastos.icono') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="theme-color" content="#363334">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F4F6FA; color: #1A2433; font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: #363334; color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; display: flex; justify-content: space-between; align-items: center; }
+  header strong { font-size: 17px; }
+  #senal { font-size: 12px; border-radius: 99px; padding: 3px 10px; background: rgba(255,255,255,.16); }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 14px 40px; }
+  .caja { background: #fff; border: 1px solid #E2E7EE; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  label.campo { display: block; font-size: 13px; font-weight: 600; color: #5A6678; margin-bottom: 4px; }
+  input[type=text], input[type=date], select { width: 100%; height: 46px; font-size: 16px; border: 1px solid #D3DAE4; border-radius: 9px; padding: 0 12px; background: #fff; color: inherit; margin-bottom: 14px; }
+  .tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 14px; }
+  .tipos label { position: relative; }
+  .tipos input { position: absolute; opacity: 0; }
+  .tipos span { display: block; border: 1px solid #E2E7EE; border-radius: 10px; padding: 11px 2px; text-align: center; font-size: 13px; }
+  .tipos input:checked + span { border-color: #E8333A; background: #FDECEC; font-weight: 600; }
+  button { width: 100%; height: 48px; border-radius: 10px; border: 0; background: #E8333A; color: #fff; font-size: 16px; font-weight: 600; }
+  button.gris { background: #fff; color: #1A2433; border: 1px solid #D3DAE4; }
+  .aviso { border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; background: #EAF1FE; color: #1D4ED8; }
+  .aviso a { color: inherit; font-weight: 700; }
+  .fila { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid #E2E7EE; }
+  .gris-t { color: #6B7788; font-size: 13px; }
+  .enlace { background: none; color: #B42318; width: auto; height: auto; padding: 0; font-size: 13px; font-weight: 400; }
+  .pie { text-align: center; font-size: 13px; }
+  .pie a { color: #5A6678; }
+</style>
+</head>
+<body>
+<header><strong>Gastos de viaje</strong><span id="senal">…</span></header>
+<main>
+  <div class="aviso" id="aviso" role="status" hidden></div>
+  <form class="caja" id="f">
+    <label class="campo" for="do">Operación (DO)</label>
+    <select id="do" required></select>
+    <label class="campo">Tipo de gasto</label>
+    <div class="tipos">{% for t, icono in tipos %}<label><input type="radio" name="tipo" value="{{ t }}" {{ 'checked' if loop.first }}><span>{{ icono }} {{ t }}</span></label>{% endfor %}</div>
+    <label class="campo" for="valor">Valor (pesos)</label>
+    <input type="text" id="valor" inputmode="numeric" placeholder="45.000" required>
+    <label class="campo" for="detalle">Detalle (opcional)</label>
+    <input type="text" id="detalle" maxlength="150" placeholder="Aeropuerto → puerto">
+    <label class="campo" for="fecha">Fecha</label>
+    <input type="date" id="fecha">
+    <button type="submit">Guardar gasto</button>
+  </form>
+  <div class="caja" id="caja-pend" hidden>
+    <strong>Pendientes por enviar</strong>
+    <div id="pend" style="margin:8px 0 12px"></div>
+    <button type="button" class="gris" id="enviar">Enviar ahora</button>
+  </div>
+  <p class="pie"><a href="{{ url_for('gastos.inicio') }}">Ver gastos enviados y agregar fotos (necesita señal)</a></p>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const leer = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch (e) { return []; } };
+  const escribir = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const pesos = n => '$ ' + Number(n).toLocaleString('es-CO');
+  const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  let enviando = false;
+
+  function aviso(texto, entrar) {
+    const a = $('aviso');
+    a.hidden = !texto;
+    a.textContent = texto || '';
+    if (entrar) { const l = document.createElement('a'); l.href = '/login?next={{ url_for("gastos.rapido") }}'; l.textContent = ' Iniciar sesión'; a.appendChild(l); }
+  }
+  function senal(texto) { $('senal').textContent = texto; }
+
+  function pintarDO() {
+    const s = $('do'), antes = s.value || localStorage.getItem('gv_ultimo'), ops = leer('gv_operaciones');
+    s.textContent = '';
+    ops.forEach(o => s.add(new Option(o.nombre, o.id)));
+    if (ops.some(o => String(o.id) === antes)) s.value = antes;
+  }
+  function pintarPendientes() {
+    const lista = leer('gv_pendientes'), caja = $('pend');
+    $('caja-pend').hidden = !lista.length;
+    caja.textContent = '';
+    lista.forEach(g => {
+      const fila = document.createElement('div'); fila.className = 'fila';
+      const izq = document.createElement('div'), der = document.createElement('div');
+      const t = document.createElement('strong'); t.textContent = g.tipo;
+      const s = document.createElement('div'); s.className = 'gris-t';
+      s.textContent = [g.detalle, g.fecha, g.do_nombre, g.error].filter(Boolean).join(' · ');
+      izq.append(t, s);
+      const v = document.createElement('strong'); v.textContent = pesos(g.valor);
+      const q = document.createElement('button'); q.type = 'button'; q.className = 'enlace'; q.textContent = 'Quitar';
+      q.onclick = () => { if (confirm('¿Quitar este gasto sin enviarlo?')) { escribir('gv_pendientes', leer('gv_pendientes').filter(x => x.uid !== g.uid)); pintarPendientes(); } };
+      der.style.textAlign = 'right'; der.style.whiteSpace = 'nowrap'; der.append(v, document.createElement('br'), q);
+      fila.append(izq, der); caja.appendChild(fila);
+    });
+  }
+
+  async function pedir(url, opciones) {
+    const c = new AbortController(), reloj = setTimeout(() => c.abort(), 20000);
+    try { return await fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: c.signal, ...opciones }); }
+    finally { clearTimeout(reloj); }
+  }
+
+  async function sincronizar() {
+    if (enviando) return;
+    enviando = true;
+    try {
+      const r = await pedir('{{ url_for("gastos.api_estado") }}');
+      if (r.redirected || !(r.headers.get('content-type') || '').includes('json')) {
+        senal('Con señal');
+        aviso(r.status === 403 ? 'Tu usuario no tiene permiso para registrar gastos.' : 'Para enviar y actualizar los DO, inicia sesión.', r.status !== 403);
+        return;
+      }
+      const estado = await r.json();
+      escribir('gv_operaciones', estado.operaciones); pintarDO(); senal('Con señal');
+      let enviados = 0;
+      for (const g of leer('gv_pendientes')) {
+        const datos = new FormData();
+        ['uid', 'do_id', 'tipo', 'valor', 'detalle', 'fecha'].forEach(k => datos.append(k, g[k]));
+        datos.append('_csrf', estado.csrf);
+        const res = await pedir('{{ url_for("gastos.api_gasto") }}', { method: 'POST', body: datos });
+        const lista = leer('gv_pendientes');
+        if (res.ok && !res.redirected) { escribir('gv_pendientes', lista.filter(x => x.uid !== g.uid)); enviados++; }
+        else { lista.forEach(x => { if (x.uid === g.uid) x.error = 'No se pudo enviar: revisa el DO'; }); escribir('gv_pendientes', lista); }
+        pintarPendientes();
+      }
+      aviso(enviados ? (enviados === 1 ? '✓ 1 gasto enviado al programa.' : '✓ ' + enviados + ' gastos enviados al programa.') : '');
+    } catch (e) {
+      senal('Sin señal');
+    } finally { enviando = false; }
+  }
+
+  $('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const valor = $('valor').value.trim().replace(/[.,]\d{1,2}$/, '').replace(/\D/g, ''), s = $('do');
+    if (!s.value) { aviso('Abre esta pantalla una vez con señal para cargar tus DO.'); return; }
+    if (!Number(valor)) { aviso('Escribe el valor del gasto.'); return; }
+    const lista = leer('gv_pendientes');
+    lista.push({ uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 10), do_id: s.value, do_nombre: s.options[s.selectedIndex].text.split(' · ')[0],
+      tipo: document.querySelector('[name=tipo]:checked').value, valor, detalle: $('detalle').value.trim(), fecha: $('fecha').value || hoy() });
+    escribir('gv_pendientes', lista);
+    localStorage.setItem('gv_ultimo', s.value);
+    $('valor').value = ''; $('detalle').value = '';
+    aviso('Guardado en el celular.');
+    pintarPendientes(); sincronizar();
+  });
+  $('enviar').onclick = () => { aviso('Enviando…'); sincronizar().then(() => { if ($('aviso').textContent === 'Enviando…') aviso('Sin señal: quedan guardados en el celular.'); }); };
+  window.addEventListener('online', sincronizar);
+  window.addEventListener('offline', () => senal('Sin señal'));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+
+  $('fecha').value = hoy();
+  pintarDO(); pintarPendientes();
+  senal(navigator.onLine ? 'Conectando…' : 'Sin señal');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('{{ url_for("gastos.sw") }}');
+  sincronizar();
+})();
+</script>
+</body>
+</html>

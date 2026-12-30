@@ -6,6 +6,8 @@
   .gv { max-width: 560px; }
   .gv label.campo { display: block; margin-bottom: 4px; }
   .gv input[type=text], .gv input[type=date], .gv select { width: 100%; height: 44px; font-size: 16px; margin-bottom: 14px; }
+  .gv input[type=date] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; }
+  .gv input[type=date]::-webkit-date-and-time-value { text-align: left; }
   .gv .tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 14px; }
   .gv .tipos label { position: relative; margin: 0; }
   .gv .tipos input { position: absolute; opacity: 0; }

@@ -103,6 +103,9 @@ def create_app(config_extra=None):
     from . import costos  # módulo aparte «Costos y margen» (ver app/costos)
 
     costos.registrar(app)
+    from . import gastos  # módulo aparte «Gastos de viaje» (ver app/gastos)
+
+    gastos.registrar(app)
 
     with app.app_context():
         db.create_all()

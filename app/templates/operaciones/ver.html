@@ -12,6 +12,7 @@
     {% if current_user.ve_finanzas %}
     <a class="btn" href="{{ url_for('informes.do_pdf', ident=do.id) }}" target="_blank">{{ icono('descargar') }} Informe PDF</a>
     <a class="btn" href="{{ url_for('informes.do_excel', ident=do.id) }}">{{ icono('descargar') }} Informe Excel</a>
+    {% if gastos_activo %}<a class="btn" href="{{ url_for('gastos.inicio', do=do.id) }}">{{ icono('mas') }} Gasto de viaje</a>{% endif %}
     {% endif %}
     <a class="btn" href="{{ url_for('operaciones.editar', ident=do.id) }}">{{ icono('editar') }} Editar</a>
     <a class="btn btn-primario" href="{{ url_for('anticipos.nuevo', do_id=do.id) }}">{{ icono('anticipo') }} Solicitud de fondos</a>

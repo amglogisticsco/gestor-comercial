@@ -11,6 +11,7 @@
   </div>
   <div class="acciones">
     <a class="btn" href="{{ url_for('cotizaciones.ver_pdf', ident=c.id) }}" target="_blank">{{ icono('pdf') }} Ver PDF</a>
+    {% if costos_activo and current_user.ve_finanzas %}<a class="btn" href="{{ url_for('costos.ver', ident=c.id) }}">{{ icono('grafica') }} Costos y margen</a>{% endif %}
     {% if c.estado != 'reemplazada' %}
     {% if c.puede_revisarse %}
     <form class="en-linea" method="post" action="{{ url_for('cotizaciones.crear_revision', ident=c.id) }}">{{ csrf() }}

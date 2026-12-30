@@ -100,6 +100,10 @@ def create_app(config_extra=None):
         return {"csrf_token": csrf_token, "empresa_global": models.Empresa.actual,
                 "correos_pendientes": correos_pendientes}
 
+    from . import costos  # módulo aparte «Costos y margen» (ver app/costos)
+
+    costos.registrar(app)
+
     with app.app_context():
         db.create_all()
         models.asegurar_columnas()

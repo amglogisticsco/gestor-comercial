@@ -33,6 +33,7 @@
         {% set pend = correos_pendientes() %}{% if pend %}<span class="contador">{{ pend }}</span>{% endif %}</a>
       {% if current_user.ve_finanzas %}<a href="{{ url_for('cartera.lista') }}" class="{{ 'activo' if ep.startswith('cartera') }}">{{ icono('anticipo') }} Cartera y gastos</a>{% endif %}
       {% if current_user.ve_finanzas %}<a href="{{ url_for('informes.inicio') }}" class="{{ 'activo' if ep.startswith('informes') }}">{{ icono('grafica') }} Informes</a>{% endif %}
+      {% if costos_activo and current_user.ve_finanzas %}<a href="{{ url_for('costos.lista') }}" class="{{ 'activo' if ep.startswith('costos') }}">{{ icono('grafica') }} Costos y margen</a>{% endif %}
       <div class="nav-sep"></div>
       <a href="{{ url_for('servicios.lista') }}" class="{{ 'activo' if ep.startswith('servicios') }}">{{ icono('servicios') }} Servicios</a>
       <a href="{{ url_for('tarifas.lista') }}" class="{{ 'activo' if ep.startswith('tarifas') }}">{{ icono('anticipo') }} Tarifas</a>

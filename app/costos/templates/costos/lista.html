@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Márgenes{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Costos y margen</h1><p>Lo que ganas en las cotizaciones con costos registrados. Sin IVA ni tributos.</p></div></div>
+<div class="tarjeta">
+  {% if filas %}<div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Cotización / cliente</th><th>Estado</th><th class="der">Venta</th><th class="der">Costo</th><th class="der">Ganancia</th><th class="der">Margen</th></tr></thead>
+    <tbody>{% for f in filas %}
+      <tr><td><a href="{{ url_for('costos.ver', ident=f.cot.id) }}"><strong>{{ f.cot.numero }}</strong></a><div class="small muted">{{ f.cot.cliente.razon_social }}</div></td>
+        <td class="small">{{ ESTADOS.get(f.cot.estado_actual, f.cot.estado_actual) }}</td>
+        <td class="der num">{{ f.venta|moneda(f.moneda) }}</td><td class="der num">{{ f.costo|moneda(f.moneda) }}</td>
+        {% if f.completa %}<td class="der num">{{ f.ganancia|moneda(f.moneda) }}</td>
+        <td class="der num {{ 'txt-error' if f.margen is not none and f.margen < ajuste.minimo else 'txt-ok' }}">{{ f.margen|round(1)|numero if f.margen is not none else '—' }} %</td>
+        {% else %}<td class="der muted small" colspan="2">Faltan costos o la tasa</td>{% endif %}</tr>{% endfor %}
+    </tbody></table></div>
+  {% else %}<div class="vacio">Aún no hay costos. Abre una cotización y pulsa «Costos y margen».</div>{% endif %}
+</div>
+{% for titulo, grupo in resumenes if grupo %}
+<div class="tarjeta"><div class="tarjeta-cab"><h2>{{ titulo }}</h2><span class="small muted">Margen promedio</span></div>
+  <div class="tabla-envoltura"><table class="tabla"><tbody>{% for nombre, n, m in grupo %}
+    <tr><td>{{ nombre }}</td><td class="small muted">{{ n }} {{ 'cotización' if n == 1 else 'cotizaciones' }}</td><td class="der num"><strong>{{ m|round(1)|numero }} %</strong></td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endfor %}
+{% endblock %}

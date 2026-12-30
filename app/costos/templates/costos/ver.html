@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block titulo %}Costos {{ r.cot.numero }}{% endblock %}
+{% block contenido %}
+<style>
+  .tabla-costos th.priv, .tabla-costos td.priv { background: #FFF8E6; }
+  .tabla-costos th, .tabla-costos td { padding-left: 10px; padding-right: 10px; }
+  .tabla-costos select { padding: 0 6px; }
+  .tabla-costos { min-width: 900px; }
+  .tabla-costos input, .tabla-costos select { width: 100%; }
+  .tabla-costos tr.bajo td:not(.priv) { background: #FEF3F2; }
+</style>
+<div class="encabezado">
+  <div>
+    <div class="migas"><a href="{{ url_for('cotizaciones.ver', ident=r.cot.id) }}">{{ r.cot.numero }}</a></div>
+    <h1>Costos y margen</h1>
+    <p>{{ r.cot.cliente.razon_social }} · Solo para ti: no sale en el PDF ni en el correo.</p>
+  </div>
+  <div class="acciones"><a class="btn" href="{{ url_for('costos.lista') }}">Ver todos los márgenes</a></div>
+</div>
+{% if heredado %}<div class="alerta alerta-info">Traje los costos de {{ heredado }}. Revísalos y guarda.</div>{% endif %}
+<form method="post" id="costos" data-moneda="{{ r.moneda }}">{{ csrf() }}
+  <div class="tarjeta">
+    <div class="tarjeta-cab"><h2>Servicios</h2><span class="small muted">Valores sin IVA. Escribe el costo por unidad, como viene en la factura.</span></div>
+    <div class="tabla-envoltura"><table class="tabla tabla-costos">
+      <thead><tr><th>Concepto</th><th class="der">Venta</th><th class="priv" style="width:130px">Tu costo unitario</th><th class="priv" style="width:100px">Moneda</th>
+        <th class="priv" style="width:170px">Proveedor / factura</th><th class="der priv">Ganancia</th><th class="der priv">Margen</th><th class="der priv">Precio sugerido</th></tr></thead>
+      <tbody>{% for x in r.lineas %}
+        <tr data-venta="{{ x.item.total }}" data-cant="{{ x.item.cantidad }}">
+          <td>{{ x.item.descripcion }}<div class="small muted">{{ x.item.cantidad|numero }} × {{ x.item.precio|moneda(r.moneda) }}</div></td>
+          <td class="der num">{{ x.item.total|moneda(r.moneda) }}</td>
+          <td class="priv"><input type="text" name="costo_{{ loop.index0 }}" class="costo" value="{{ x.costo|crudo if x.costo else ('0' if x.costo == 0 else '') }}" inputmode="decimal"></td>
+          <td class="priv"><select name="moneda_{{ loop.index0 }}" class="mon">{% for m in monedas %}<option {{ 'selected' if m == x.moneda }}>{{ m }}</option>{% endfor %}</select></td>
+          <td class="priv"><input type="text" name="proveedor_{{ loop.index0 }}" value="{{ x.proveedor }}"></td>
+          <td class="der num priv ganancia">—</td><td class="der num priv margen">—</td><td class="der num priv sugerido">—</td>
+        </tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <div class="tarjeta-cuerpo"><div class="form-grid">
+      <div class="c-3"><label>TRM dólar <span class="opc">(banco)</span></label><input type="text" name="trm_usd" value="{{ datos.trm_usd|crudo if datos and datos.trm_usd else '' }}" inputmode="decimal" placeholder="3.950,50"></div>
+      <div class="c-3"><label>Tasa euro <span class="opc">(si aplica)</span></label><input type="text" name="trm_eur" value="{{ datos.trm_eur|crudo if datos and datos.trm_eur else '' }}" inputmode="decimal"></div>
+      <div class="c-3"><label>Margen mínimo %</label><input type="text" name="minimo" value="{{ ajuste.minimo|numero }}" inputmode="decimal"></div>
+      <div class="c-3"><label>Margen que quiero %</label><input type="text" name="objetivo" value="{{ ajuste.objetivo|numero }}" inputmode="decimal"></div>
+    </div></div>
+  </div>
+  <div class="tarjeta">
+    <div class="tarjeta-cab"><h2>Tu resultado</h2><span class="small muted">Sin IVA ni tributos</span></div>
+    <div class="tarjeta-cuerpo">
+      <div class="kpis" style="margin:0">
+        <div class="tarjeta kpi"><div class="small muted">Venta al cliente</div><div class="valor">{{ r.venta|moneda(r.moneda) }}</div></div>
+        <div class="tarjeta kpi"><div class="small muted">Costo total</div><div class="valor" id="t-costo">—</div></div>
+        <div class="tarjeta kpi"><div class="small muted">Ganancia</div><div class="valor" id="t-ganancia">—</div><div class="small muted" id="t-cop"></div></div>
+        <div class="tarjeta kpi"><div class="small muted">Margen total</div><div class="valor" id="t-margen">—</div></div>
+      </div>
+      <div class="alerta" id="t-aviso" style="margin:14px 0 0" hidden></div>
+      <div class="acciones" style="margin-top:14px;justify-content:flex-end"><button class="btn btn-primario" type="submit">Guardar costos</button></div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const f = document.getElementById('costos'), moneda = f.dataset.moneda, venta = {{ r.venta }};
+  const num = v => {
+    v = String(v || '').replace(/[^\d,.\-]/g, '');
+    const comas = (v.match(/,/g) || []).length, puntos = (v.match(/\./g) || []).length;
+    if (comas && puntos) v = v.lastIndexOf(',') > v.lastIndexOf('.') ? v.replace(/\./g, '').replace(',', '.') : v.replace(/,/g, '');
+    else if (comas > 1) v = v.replace(/,/g, '');
+    else if (comas === 1) v = v.replace(',', '.');
+    else if (puntos > 1 || /^-?\d+\.\d{3}$/.test(v)) v = v.replace(/\./g, '');
+    return v === '' ? NaN : parseFloat(v);
+  };
+  const dinero = (n, m = moneda) => ({USD: 'US$ ', EUR: '€ ', COP: '$ '})[m] + n.toLocaleString('es-CO', {maximumFractionDigits: m === 'COP' ? 0 : 2});
+  const pct = n => n.toLocaleString('es-CO', {maximumFractionDigits: 1}) + ' %';
+  function calcular() {
+    const pesos = {COP: 1, USD: num(f.trm_usd.value) || 0, EUR: num(f.trm_eur.value) || 0};
+    const minimo = num(f.minimo.value) || 0, objetivo = Math.min(num(f.objetivo.value) || 0, 90);
+    let costoTotal = 0, faltan = 0, sinTasa = false; const bajos = [];
+    f.querySelectorAll('tbody tr').forEach(tr => {
+      const v = +tr.dataset.venta, cant = +tr.dataset.cant, c = num(tr.querySelector('.costo').value), m = tr.querySelector('.mon').value;
+      const celda = k => tr.querySelector('.' + k);
+      ['ganancia', 'margen', 'sugerido'].forEach(k => { celda(k).textContent = '—'; celda(k).style.color = ''; });
+      tr.classList.remove('bajo');
+      const factor = m === moneda ? 1 : (pesos[m] && pesos[moneda] ? pesos[m] / pesos[moneda] : 0);
+      if (isNaN(c)) { faltan++; return; }
+      if (!factor) { faltan++; sinTasa = true; return; }
+      const costo = c * cant * factor, g = v - costo;
+      costoTotal += costo;
+      celda('ganancia').textContent = dinero(g);
+      if (v) celda('margen').textContent = pct(g / v * 100);
+      const margen = v ? g / v * 100 : -100, color = margen < minimo - 0.05 ? 'var(--error)' : 'var(--ok)';
+      celda('ganancia').style.color = celda('margen').style.color = color;
+      if (cant && margen < objetivo - 0.05) celda('sugerido').textContent = dinero(Math.ceil(c * factor / (1 - objetivo / 100) * 100) / 100);
+      if (margen < minimo - 0.05) { tr.classList.add('bajo'); bajos.push(tr.cells[0].firstChild.textContent.trim()); }
+    });
+    const completa = !faltan, g = venta - costoTotal, margen = venta ? g / venta * 100 : 0;
+    document.getElementById('t-costo').textContent = dinero(costoTotal);
+    document.getElementById('t-ganancia').textContent = completa ? dinero(g) : '—';
+    document.getElementById('t-margen').textContent = completa && venta ? pct(margen) : '—';
+    document.getElementById('t-ganancia').style.color = document.getElementById('t-margen').style.color = completa ? (margen < minimo - 0.05 ? 'var(--error)' : 'var(--ok)') : '';
+    document.getElementById('t-cop').textContent = completa && moneda !== 'COP' ? (pesos[moneda] ? dinero(g * pesos[moneda], 'COP') : 'Escribe la tasa para verlo en pesos') : '';
+    const avisos = [];
+    if (faltan) avisos.push(sinTasa ? 'Escribe la tasa de cambio para convertir los costos.' : 'Faltan costos en ' + faltan + (faltan === 1 ? ' línea' : ' líneas') + ': la ganancia total aparece cuando estén todos (escribe 0 si no cuesta).');
+    if (bajos.length) avisos.push('Por debajo del mínimo (' + pct(minimo) + '): ' + bajos.join(', ') + '.');
+    const aviso = document.getElementById('t-aviso');
+    aviso.hidden = !avisos.length;
+    aviso.className = 'alerta ' + (bajos.length ? 'alerta-error' : 'alerta-info');
+    aviso.textContent = avisos.join(' ');
+  }
+  f.addEventListener('input', calcular);
+  f.addEventListener('change', calcular);
+  calcular();
+})();
+</script>
+{% endblock %}

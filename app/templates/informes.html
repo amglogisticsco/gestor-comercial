@@ -75,22 +75,17 @@
   {% else %}<div class="vacio">Sin DO en {{ anio }}.</div>{% endif %}
 </div>
 
-<div class="tarjeta"><div class="tarjeta-cab"><h2>Rentabilidad por mes</h2><span class="small muted">DO con ingresos y costos registrados, por mes de apertura</span></div>
-  {% if rent %}
-  <div class="tabla-envoltura"><table class="tabla">
-    <thead><tr><th>Mes</th><th class="der">DO</th><th>Moneda</th><th class="der">Ingresos</th><th class="der">Costos</th><th class="der">Utilidad</th><th class="der">Margen</th></tr></thead>
-    <tbody>{% for f in rent %}{% for mon, v in f.monedas.items() %}
-      <tr><td>{% if loop.first %}<strong>{{ f.mes }}</strong>{% endif %}</td><td class="der num">{{ f.do if loop.first }}</td><td class="small">{{ mon }}</td>
-        <td class="der num">{{ v.ingresos|moneda(mon) }}</td><td class="der num">{{ v.costos|moneda(mon) }}</td>
-        <td class="der num {{ 'txt-error' if v.utilidad < 0 else 'txt-ok' }}">{{ v.utilidad|moneda(mon) }}</td>
-        <td class="der num">{{ ((v.utilidad / v.ingresos * 100)|round(1) ~ ' %')|replace('.', ',') if v.ingresos else '—' }}</td></tr>
-    {% endfor %}{% endfor %}</tbody>
-    <tfoot>{% for mon, v in rent_total.items() %}
-      <tr><td colspan="2"><strong>{{ 'Total año' if loop.first }}</strong></td><td class="small"><strong>{{ mon }}</strong></td>
-        <td class="der num"><strong>{{ v.ingresos|moneda(mon) }}</strong></td><td class="der num"><strong>{{ v.costos|moneda(mon) }}</strong></td>
-        <td class="der num {{ 'txt-error' if v.utilidad < 0 else 'txt-ok' }}"><strong>{{ v.utilidad|moneda(mon) }}</strong></td>
-        <td class="der num"><strong>{{ ((v.utilidad / v.ingresos * 100)|round(1) ~ ' %')|replace('.', ',') if v.ingresos else '—' }}</strong></td></tr>
-    {% endfor %}</tfoot></table></div>
-  {% else %}<div class="vacio">Aún no hay DO con rentabilidad registrada en {{ anio }}. Regístrala en cada DO (tarjeta «Rentabilidad»).</div>{% endif %}
+<div class="tarjeta"><div class="tarjeta-cab"><h2>Rentabilidad por mes</h2><span class="small muted">En pesos, con la TRM de cada DO · por mes de apertura</span></div>
+  {% if sin_pesos %}<div class="alerta alerta-info" style="margin:12px 18px 0">No entran en la suma porque falta la TRM del banco (o tienen euros):
+    {% for o in sin_pesos %}<a href="{{ url_for('operaciones.ver', ident=o.id) }}#rentabilidad">{{ o.numero }}</a>{{ ', ' if not loop.last }}{% endfor %}.</div>{% endif %}
+  {% if rent %}<div class="tabla-envoltura"><table class="tabla">
+    <thead><tr><th>Mes</th><th class="der">DO</th><th class="der">Ingresos</th><th class="der">Costos</th><th class="der">Utilidad</th><th class="der">Margen</th></tr></thead>
+    <tbody>{% for f in rent + [rent_total] %}
+      <tr{% if loop.last %} style="font-weight:650;background:#FAFBFC"{% endif %}><td>{{ f.mes }}</td><td class="der num">{{ f.do }}</td>
+        <td class="der num">{{ f.ingresos|moneda('COP') }}</td><td class="der num">{{ f.costos|moneda('COP') }}</td>
+        <td class="der num {{ 'txt-error' if f.utilidad < 0 else 'txt-ok' }}">{{ f.utilidad|moneda('COP') }}</td>
+        <td class="der num">{{ (f.margen|numero ~ ' %') if f.margen is not none else '—' }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% elif not sin_pesos %}<div class="vacio">Aún no hay DO con rentabilidad registrada en {{ anio }}. Regístrala en cada DO (tarjeta «Rentabilidad»).</div>{% endif %}
 </div>
 {% endblock %}

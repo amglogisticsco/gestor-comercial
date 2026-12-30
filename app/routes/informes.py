@@ -22,6 +22,26 @@ def _del_anio(anio):
 MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
 
+def _rentabilidad_en_pesos(ops):
+    """(filas por mes de apertura, total del año, DO que no se pueden convertir a pesos)."""
+    def fila(mes, totales):
+        ingresos, costos = sum(t["ingresos"] for t in totales), sum(t["costos"] for t in totales)
+        return {"mes": mes, "do": len(totales), "ingresos": ingresos, "costos": costos, "utilidad": ingresos - costos,
+                "margen": round((ingresos - costos) / ingresos * 100, 1) if ingresos else None}
+
+    por_mes, sin_pesos = defaultdict(list), []
+    for o in sorted(ops, key=lambda o: o.numero):
+        if not o.movimientos:
+            continue
+        _, total = o.rentabilidad()
+        if total:
+            por_mes[o.fecha_apertura.month].append(total)
+        else:
+            sin_pesos.append(o)
+    filas = [fila(MESES_CORTOS[m - 1], por_mes[m]) for m in sorted(por_mes)]
+    return filas, fila("Total", [t for m in por_mes for t in por_mes[m]]), sin_pesos
+
+
 @bp.route("/")
 @con_finanzas
 def inicio():
@@ -59,31 +79,11 @@ def inicio():
     por_tipo = Counter(o.tipo_operacion or "Sin tipo" for o in ops).most_common()
     por_modalidad = Counter(o.modalidad or "Sin modalidad" for o in ops).most_common()
 
-    # Rentabilidad por mes (según la fecha de apertura del DO), por moneda
-    rent = []
-    for m in range(1, 13):
-        sumas = defaultdict(lambda: {"ingresos": 0.0, "costos": 0.0})
-        n = 0
-        for o in ops:
-            if o.fecha_apertura.month != m or not o.movimientos:
-                continue
-            n += 1
-            res, _ = o.rentabilidad()
-            for mon, r in res.items():
-                sumas[mon]["ingresos"] += r["ingresos"]
-                sumas[mon]["costos"] += r["costos"]
-        if n:
-            rent.append({"mes": MESES_CORTOS[m - 1], "do": n,
-                         "monedas": {k: {**v, "utilidad": v["ingresos"] - v["costos"]} for k, v in sorted(sumas.items())}})
-    rent_total = defaultdict(lambda: {"ingresos": 0.0, "costos": 0.0, "utilidad": 0.0})
-    for fila in rent:
-        for mon, v in fila["monedas"].items():
-            for k in ("ingresos", "costos", "utilidad"):
-                rent_total[mon][k] += v[k]
+    rent, rent_total, sin_pesos = _rentabilidad_en_pesos(ops)
 
     anios = sorted({c.fecha.year for c in Cotizacion.query.all()} | {hoy.year}, reverse=True)
     return render_template("informes.html", por_do=_del_anio(anio), anio=anio, anios=anios, meses=meses, top=top, por_tipo=por_tipo,
-                           por_modalidad=por_modalidad, rent=rent, rent_total=dict(rent_total),
+                           por_modalidad=por_modalidad, rent=rent, rent_total=rent_total, sin_pesos=sin_pesos,
                            kpi={"cotizaciones": len(cots), "aceptadas": len(aceptadas), "decididas": len(decididas),
                                 "tasa": round(len(aceptadas) / len(decididas) * 100) if decididas else None,
                                 "usd": sum(c.total_servicios for c in aceptadas if c.moneda == "USD"),

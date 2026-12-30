@@ -17,6 +17,7 @@ class GastoViaje(db.Model):
     valor = db.Column(db.Float, default=0)
     fecha = db.Column(db.Date)
     foto = db.Column(db.String(80), default="")
+    uid = db.Column(db.String(40), default="")  # evita duplicar un envío hecho desde el celular sin señal
 
     @property
     def referencia(self):

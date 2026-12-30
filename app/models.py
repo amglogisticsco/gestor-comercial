@@ -842,7 +842,8 @@ class Operacion(db.Model):
             r["utilidad"] = round(r["ingresos"] - r["costos"], 2)
             r["margen"] = round(r["utilidad"] / r["ingresos"] * 100, 1) if r["ingresos"] else None
         total = None
-        if res and (len(res) == 1 and "COP" in res or self.trm_utilidad):
+        # La TRM del DO es del dólar: con euros u otras monedas no hay total en pesos
+        if res and (set(res) == {"COP"} or self.trm_utilidad and set(res) <= {"COP", "USD"}):
             def a_cop(moneda, valor):
                 return valor if moneda == "COP" else valor * (self.trm_utilidad or 0)
             ing = sum(a_cop(k, v["ingresos"]) for k, v in res.items())

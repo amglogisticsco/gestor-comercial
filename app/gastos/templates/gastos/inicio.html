@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block titulo %}Gastos de viaje{% endblock %}
+{% block contenido %}
+<style>
+  .gv { max-width: 560px; }
+  .gv label.campo { display: block; margin-bottom: 4px; }
+  .gv input[type=text], .gv input[type=date], .gv select { width: 100%; height: 44px; font-size: 16px; margin-bottom: 14px; }
+  .gv .tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 14px; }
+  .gv .tipos label { position: relative; margin: 0; }
+  .gv .tipos input { position: absolute; opacity: 0; }
+  .gv .tipos span { display: block; border: 1px solid var(--borde); border-radius: 10px; padding: 11px 2px; text-align: center; font-size: 13px; cursor: pointer; }
+  .gv .tipos input:checked + span { border-color: var(--acento); background: #FDECEC; font-weight: 600; }
+  .gv .tipos input:focus-visible + span { outline: 2px solid var(--acento); }
+  .gv .btn-bloque { width: 100%; justify-content: center; height: 46px; }
+  .gv input[type=file] { display: block; width: 100%; margin-bottom: 16px; font-size: 13px; }
+  .gv .fila { display: flex; justify-content: space-between; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--borde); }
+</style>
+<div class="gv">
+  <div class="encabezado"><div><h1>Gastos de viaje</h1><p>Cada gasto se suma a los costos del DO.</p></div></div>
+  {% if not do %}<div class="tarjeta"><div class="vacio">Primero crea un DO.</div></div>{% else %}
+  <div class="tarjeta"><div class="tarjeta-cuerpo">
+    <form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('[type=submit]').disabled = true">{{ csrf() }}
+      <label class="campo" for="gv-do">Operación (DO)</label>
+      <select name="do_id" id="gv-do" onchange="location.href = '{{ url_for('gastos.inicio') }}?do=' + this.value">
+        {% for o in operaciones %}<option value="{{ o.id }}" {{ 'selected' if o.id == do.id }}>{{ o.numero }} · {{ o.cliente.razon_social }}</option>{% endfor %}</select>
+      <label class="campo">Tipo de gasto</label>
+      <div class="tipos">{% for t, icono_t in tipos %}<label><input type="radio" name="tipo" value="{{ t }}" {{ 'checked' if loop.first }}><span>{{ icono_t }} {{ t }}</span></label>{% endfor %}</div>
+      <label class="campo" for="gv-valor">Valor (pesos)</label>
+      <input type="text" name="valor" id="gv-valor" inputmode="numeric" placeholder="45.000" required>
+      <label class="campo" for="gv-detalle">Detalle <span class="opc">(opcional)</span></label>
+      <input type="text" name="detalle" id="gv-detalle" maxlength="150" placeholder="Aeropuerto → puerto">
+      <label class="campo" for="gv-fecha">Fecha</label>
+      <input type="date" name="fecha" id="gv-fecha" value="{{ hoy.isoformat() }}">
+      <label class="campo" for="gv-foto">Foto del recibo <span class="opc">(opcional)</span></label>
+      <input type="file" name="foto" id="gv-foto" accept="image/jpeg,image/png">
+      <button class="btn btn-primario btn-bloque" type="submit">Guardar gasto</button>
+    </form>
+  </div></div>
+  <div class="tarjeta">
+    <div class="tarjeta-cab"><h2>{{ do.numero }}</h2><strong class="num">{{ total|moneda('COP') }}</strong></div>
+    {% for g in gastos %}
+    <div class="fila">
+      <div style="min-width:0"><strong>{{ iconos.get(g.tipo, '') }} {{ g.tipo }}</strong>
+        <div class="small muted">{% if g.detalle %}{{ g.detalle }} · {% endif %}{{ g.fecha|fecha }}{% if g.foto %} · <a href="{{ url_for('gastos.foto', ident=g.id) }}" target="_blank">ver recibo</a>{% endif %}</div></div>
+      <div style="text-align:right;white-space:nowrap"><strong class="num">{{ g.valor|moneda('COP') }}</strong>
+        <form method="post" action="{{ url_for('gastos.quitar', ident=g.id) }}">{{ csrf() }}
+          <button class="btn-link small" type="submit" data-confirmar="¿Quitar este gasto?" style="color:var(--error)">Quitar</button></form></div>
+    </div>
+    {% else %}<div class="vacio">Sin gastos de viaje en este DO.</div>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
